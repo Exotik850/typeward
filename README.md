@@ -6,15 +6,15 @@
 
 A parser combinator library that builds parsers by composing smaller parsers **within the type system**.
 
-typeward is designed as a lightweight alternative to `syn` for general-purpose parsing. Define tokens as types, implement `Parse` for your structs and enums, and combine them using generic combinators — all with minimal boilerplate.
+This crate is an alternative to `nom` for creating structs that can be parsed by composing type-level parsers. Define tokens as types, implement `Parse` for your structs, and combine them using generic combinators like [`combinators::Delimited`](crate::combinators::Delimited).
 
 ## Features
 
-- **Type-level parser composition** — parsers are types, composed via generics rather than runtime closures
-- **Derive macro** — `#[derive(Parse)]` generates parser implementations for structs, enums, and unions
-- **Borrowed + streaming-friendly input model** — parse borrowed values from `BorrowInput` types (`&str`, `&[u8]`, `ReadInput`) or parse owned values from any `Input` implementation, including streaming inputs
-- **Span support** — track source locations with `SourceSpan` for error reporting
-- **Zero global state** — thread-safe parse context passed explicitly through parse calls
+- **Type-level parser composition**: parsers are types, composed via generics rather than runtime closures
+- **Derive macro**: `#[derive(Parse)]` generates parser implementations for structs, enums, and unions
+- **Borrowed + streaming-friendly input model**: parse borrowed values from `BorrowInput` types (`&str`, `&[u8]`, `ReadInput`) or parse owned values from any `Input` implementation, including streaming inputs
+- **Span support**: track source locations with `SourceSpan` for error reporting
+- **Zero global state**: thread-safe parse context passed explicitly through parse calls
 
 ## Installation
 
@@ -119,21 +119,21 @@ Recursive parser shapes are rejected by default; add `#[parse(recursive)]` on th
 | Module | Description |
 |---|---|
 | [`primitives`] | `Parse` implementations for built-in types (`bool`, `f64`, `i64`, `String`, etc.) |
-| [`combinators`] | Parser combinators — `And`, `Or`, `Delimited`, `Separated`, `Ws`, `Span`, `Peek`, `Not` |
-| [`collections`] | Repetition combinators — `Many0`, `Many1`, `Repeat` |
+| [`combinators`] | Parser combinators: `And`, `Or`, `Delimited`, `Separated`, `Ws`, `Span`, `Peek`, `Not` |
+| [`collections`] | Repetition combinators: `Many0`, `Many1`, `Repeat` |
 | [`input`] | Input abstraction via `Input` + `BorrowInput` for owned vs borrowed parse outputs |
-| [`error`] | Error types — `ParseError`, `ParseResult`, `SourceSpan` |
+| [`error`] | Error types: `ParseError`, `ParseResult`, `SourceSpan` |
 | [`parse`] | Core `Parse` trait and entry points like `parse_complete` |
 
 ## Macros
 
 The crate provides helper macros for composing parsers ergonomically:
 
-- `and!(A, B, C)` — compose a tuple parser from multiple types one after another
-- `and_is!(A, B, C)` — compose a parser that checks all parsers on the same input 
-- `or!(A, B, C)` — try parsers in sequence, returning the first match
-- `or_match!(val, arm => expr, ...)` — destructure `Or` results into values
-- `unpack_and!(val, (A, B, C))` — destructure `And` tuple results
+- `and!(A, B, C)`: compose a tuple parser from multiple types one after another
+- `and_is!(A, B, C)`: compose a parser that checks all parsers on the same input 
+- `or!(A, B, C)`: try parsers in sequence, returning the first match
+- `or_match!(val, arm => expr, ...)`: destructure `Or` results into values
+- `unpack_and!(val, (A, B, C))`: destructure `And` tuple results
 
 ## Example
 
@@ -141,4 +141,4 @@ See the [`examples/json.rs`](examples/json.rs) file for a complete JSON parser b
 
 ## License
 
-MIT — see [LICENSE.md](LICENSE.md)
+MIT, see [LICENSE.md](LICENSE.md)

@@ -1,10 +1,4 @@
-//! **typeward** — A parser combinator library that builds parsers by combining
-//! smaller parsers within the type system.
-//!
-//! This crate is an alternative to `nom` for creating structs that can be parsed
-//! by composing type-level parsers. Define tokens as types, implement `Parse` for
-//! your structs, and combine them using generic combinators like [`combinators::Delimited`].
-//!
+#![doc = include_str!("../README.md")]
 //! # Module Overview
 //!
 //! - [`collections`] — Repetition/collection combinators like [`collections::Many0`] and [`collections::Repeat`]
