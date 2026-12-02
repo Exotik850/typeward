@@ -154,7 +154,7 @@ where
 mod tests {
     use std::marker::PhantomData;
 
-use crate::prelude::*;
+    use crate::prelude::*;
 
     #[test]
     fn test_ignore() {
