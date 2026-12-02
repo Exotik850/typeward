@@ -39,7 +39,7 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
     };
 
     let all_parser_field_types =
-        fields::collect_all_parser_field_types(&input.data, &attrs.crate_path)?;
+        fields::collect_all_parser_field_types(&input.data, &attrs.crate_path, attrs.ws_all)?;
 
     let impl_header = build_impl_header(
         input,
@@ -49,12 +49,19 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
     );
 
     let body = match &input.data {
-        Data::Struct(data_struct) => {
-            struct_like::expand_struct_body(data_struct, &attrs.crate_path, &parse_generics)
-        }
-        Data::Enum(data_enum) => {
-            enum_like::expand_enum_body(&input.ident, data_enum, &attrs.crate_path, &parse_generics)
-        }
+        Data::Struct(data_struct) => struct_like::expand_struct_body(
+            data_struct,
+            &attrs.crate_path,
+            &parse_generics,
+            attrs.ws_all,
+        ),
+        Data::Enum(data_enum) => enum_like::expand_enum_body(
+            &input.ident,
+            data_enum,
+            &attrs.crate_path,
+            &parse_generics,
+            attrs.ws_all,
+        ),
         Data::Union(_) => {
             return Err(syn::Error::new_spanned(
                 input,

@@ -69,17 +69,20 @@ pub(crate) fn parser_type_from_field_plans(
 pub(crate) fn collect_all_parser_field_types(
     data: &Data,
     crate_path: &Path,
+    ws_all: bool,
 ) -> syn::Result<Vec<Type>> {
     match data {
-        Data::Struct(data_struct) => collect_field_parser_types(&data_struct.fields, crate_path),
+        Data::Struct(data_struct) => {
+            collect_field_parser_types(&data_struct.fields, crate_path, ws_all)
+        }
         Data::Union(data_union) => {
             let union_fields = Fields::Named(data_union.fields.clone());
-            collect_field_parser_types(&union_fields, crate_path)
+            collect_field_parser_types(&union_fields, crate_path, ws_all)
         }
         Data::Enum(data_enum) => data_enum
             .variants
             .iter()
-            .map(|variant| collect_field_parser_types(&variant.fields, crate_path))
+            .map(|variant| collect_field_parser_types(&variant.fields, crate_path, ws_all))
             .collect::<syn::Result<Vec<_>>>()
             .map(|nested| nested.into_iter().flatten().collect()),
     }
@@ -89,10 +92,11 @@ pub(crate) fn build_fields_parse_plan(
     fields: &Fields,
     crate_path: &Path,
     parse_generics: &ParseGenerics,
+    ws_all: bool,
     binding_prefix: &str,
 ) -> syn::Result<ParsedFields> {
     let shape = describe_fields(fields);
-    let field_plans = collect_field_plans(fields, crate_path)?;
+    let field_plans = collect_field_plans(fields, crate_path, ws_all)?;
 
     let bindings: Vec<Ident> = (0..field_plans.len())
         .map(|index| format_ident!("{binding_prefix}_{index}"))
@@ -268,29 +272,37 @@ pub(crate) fn struct_constructor(shape: &FieldShape, bindings: &[Ident]) -> Toke
     constructor(None, shape, bindings)
 }
 
-fn collect_field_parser_types(fields: &Fields, crate_path: &Path) -> syn::Result<Vec<Type>> {
-    collect_field_plans(fields, crate_path)
+fn collect_field_parser_types(
+    fields: &Fields,
+    crate_path: &Path,
+    ws_all: bool,
+) -> syn::Result<Vec<Type>> {
+    collect_field_plans(fields, crate_path, ws_all)
         .map(|plans| plans.into_iter().map(|plan| plan.parser_ty).collect())
 }
 
-fn collect_field_plans(fields: &Fields, crate_path: &Path) -> syn::Result<Vec<FieldPlan>> {
+fn collect_field_plans(
+    fields: &Fields,
+    crate_path: &Path,
+    ws_all: bool,
+) -> syn::Result<Vec<FieldPlan>> {
     match fields {
         Fields::Named(named) => named
             .named
             .iter()
-            .map(|field| field_plan(field, crate_path))
+            .map(|field| field_plan(field, crate_path, ws_all))
             .collect(),
         Fields::Unnamed(unnamed) => unnamed
             .unnamed
             .iter()
-            .map(|field| field_plan(field, crate_path))
+            .map(|field| field_plan(field, crate_path, ws_all))
             .collect(),
         Fields::Unit => Ok(Vec::new()),
     }
 }
 
-fn field_plan(field: &Field, crate_path: &Path) -> syn::Result<FieldPlan> {
-    let attrs = FieldAttrs::from_field(field, crate_path)?;
+fn field_plan(field: &Field, crate_path: &Path, ws_all: bool) -> syn::Result<FieldPlan> {
+    let attrs = FieldAttrs::from_field(field, crate_path, ws_all)?;
     Ok(FieldPlan {
         parser_ty: attrs.parser_ty_or(&field.ty),
         mappers: attrs.mappers(),

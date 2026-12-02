@@ -11,11 +11,13 @@ pub(crate) fn expand_struct_body(
     data_struct: &DataStruct,
     crate_path: &Path,
     parse_generics: &ParseGenerics,
+    ws_all: bool,
 ) -> syn::Result<TokenStream> {
     let plan = fields::build_fields_parse_plan(
         &data_struct.fields,
         crate_path,
         parse_generics,
+        ws_all,
         "__typeward_struct_field",
     )?;
 
