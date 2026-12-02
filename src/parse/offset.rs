@@ -1,5 +1,6 @@
-use crate::error::ParseResult;
+use crate::error::{ParseError, ParseResult, SourceSpan};
 use crate::input::{Input, ReadInput, ReadInputStreamInput};
+use std::borrow::Cow;
 use std::cmp::Reverse;
 
 /// Anchor metadata used to compute absolute parser offsets.
@@ -77,6 +78,44 @@ impl ParseOffsetContext {
             roots: Vec::new(),
             recursion_stack: Vec::new(),
         }
+    }
+    /// Returns the current absolute byte offset for `input`.
+    ///
+    /// If `input` is not covered by any active parse scope this returns `0`.
+    #[must_use]
+    pub fn offset<'a, I>(&self, input: I) -> usize
+    where
+        I: ParseOffsetInput<'a>,
+    {
+        current_parse_offset(self, input)
+    }
+
+    /// Returns a zero-width span at the current position of `input`.
+    #[must_use]
+    pub fn span<'a, I>(&self, input: I) -> SourceSpan
+    where
+        I: ParseOffsetInput<'a>,
+    {
+        SourceSpan::point(self.offset(input))
+    }
+
+    /// Returns the span between two positions in the same input.
+    #[must_use]
+    pub fn span_between<'a, I>(&self, start: I, end: I) -> SourceSpan
+    where
+        I: ParseOffsetInput<'a>,
+    {
+        SourceSpan::new(self.offset(start), self.offset(end))
+    }
+
+    /// Creates a custom error at the current position of `input`.
+    #[must_use]
+    pub fn error_at<'a, I, S>(&self, input: I, message: S) -> ParseError
+    where
+        I: ParseOffsetInput<'a>,
+        S: Into<Cow<'static, str>>,
+    {
+        ParseError::custom(message).with_span(self.span(input))
     }
 
     fn has_scope_for<'a, I>(&self, input: I) -> bool
@@ -312,6 +351,25 @@ mod tests {
             .expect("progressing recursion should be allowed");
 
             assert_eq!(result, 123);
+        });
+    }
+
+    #[test]
+    fn test_public_offset_helpers_report_offsets_and_spans() {
+        let input = "abcdef";
+        let mut context = ParseOffsetContext::new();
+
+        with_parse_offset_scope(&mut context, input, |context| {
+            let sub = &input[2..];
+            let end = &input[4..];
+
+            assert_eq!(context.offset(sub), 2);
+            assert_eq!(context.span(sub), SourceSpan::point(2));
+            assert_eq!(context.span_between(sub, end), SourceSpan::new(2, 4));
+
+            let err = context.error_at(sub, "boom");
+            assert_eq!(err.span(), Some(SourceSpan::point(2)));
+            assert_eq!(err.root_cause(), &ParseError::custom("boom"));
         });
     }
 }
