@@ -29,6 +29,38 @@ pub trait Parse<'a, I: Input<'a> = &'a str>: Sized {
     fn parse_with_context(input: I, context: &mut ParseOffsetContext) -> ParseResult<(Self, I)>;
 }
 
+/// Extension helpers for parsing complete or prefix input.
+///
+/// This trait is implemented automatically for every [`Parse`] type, so it can
+/// be used without writing a manual wrapper for each grammar.
+pub trait ParseExt<'a, I: Input<'a> = &'a str>: Parse<'a, I> + Sized {
+    /// Parses a value and requires all input to be consumed.
+    fn parse_complete(input: I) -> ParseResult<Self>
+    where
+        I: ParseOffsetInput<'a>,
+    {
+        super::complete::parse_complete_input(input)
+    }
+
+    /// Parses a value and returns the remaining input.
+    fn parse_prefix(input: I) -> ParseResult<(Self, I)>
+    where
+        I: ParseOffsetInput<'a>,
+    {
+        let mut context = ParseOffsetContext::new();
+        with_parse_offset_scope(&mut context, input, |context| {
+            Self::parse_with_context(input, context)
+        })
+    }
+}
+
+impl<'a, I, T> ParseExt<'a, I> for T
+where
+    I: Input<'a>,
+    T: Parse<'a, I>,
+{
+}
+
 impl<'a, I> Parse<'a, I> for ()
 where
     I: Input<'a>,
@@ -359,5 +391,16 @@ mod tests {
         assert_eq!(inner2.value, 3);
         assert!(inner2.inner.is_none());
         assert!(remaining.trim().is_empty());
+    }
+
+    #[test]
+    fn parse_ext_supports_complete_and_prefix_parsing() {
+        let (value, rest) =
+            <crate::combinators::Ws<i64> as ParseExt>::parse_prefix("42 tail").unwrap();
+        assert_eq!(value.into_inner(), 42);
+        assert_eq!(rest, " tail");
+
+        let value = <crate::combinators::Ws<i64> as ParseExt>::parse_complete(" 42 ").unwrap();
+        assert_eq!(value.into_inner(), 42);
     }
 }
