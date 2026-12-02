@@ -57,6 +57,14 @@ pub trait Input<'a>: Copy + Sized {
     /// Takes the first character and returns it with the remaining input.
     fn take_char(self) -> ParseResult<Option<(char, Self)>>;
 
+    /// Takes exactly one character or reports unexpected end of input.
+    fn take_char1(self) -> ParseResult<(char, Self)> {
+        match self.take_char()? {
+            Some(value) => Ok(value),
+            None => Err(ParseError::UnexpectedEOF),
+        }
+    }
+
     /// Consumes a maximal prefix matching `predicate`.
     ///
     /// Returns the matched prefix and remaining input. The matched prefix may be
@@ -65,6 +73,20 @@ pub trait Input<'a>: Copy + Sized {
     where
         P: for<'b> Pattern<'b> + Copy;
 
+    /// Consumes a non-empty maximal prefix matching `predicate`.
+    fn take_while1<P>(self, predicate: P) -> ParseResult<(Cow<'a, str>, Self)>
+    where
+        P: for<'b> Pattern<'b> + Copy,
+    {
+        let (value, rest) = self.take_while(predicate)?;
+        if value.is_empty() {
+            return Err(ParseError::custom(
+                "expected at least one matching character",
+            ));
+        }
+        Ok((value, rest))
+    }
+
     /// Consumes a prefix until `predicate` matches.
     ///
     /// Returns the consumed prefix and remaining input. The consumed prefix may be
@@ -72,6 +94,20 @@ pub trait Input<'a>: Copy + Sized {
     fn take_till<P>(self, predicate: P) -> ParseResult<(Cow<'a, str>, Self)>
     where
         P: for<'b> Pattern<'b> + Copy;
+
+    /// Consumes a non-empty prefix until `predicate` matches.
+    fn take_till1<P>(self, predicate: P) -> ParseResult<(Cow<'a, str>, Self)>
+    where
+        P: for<'b> Pattern<'b> + Copy,
+    {
+        let (value, rest) = self.take_till(predicate)?;
+        if value.is_empty() {
+            return Err(ParseError::custom(
+                "expected at least one character before the delimiter",
+            ));
+        }
+        Ok((value, rest))
+    }
 }
 
 /// Marker trait for inputs whose matched text can be borrowed from the source.
