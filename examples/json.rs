@@ -3,8 +3,8 @@ use typeward::prelude::*;
 
 type JsonString = DelimitedExact<Ws<DoubleQuote>, DoubleQuote, TakeTillToken<DoubleQuote>>;
 type JsonMember = and!(JsonString, Ws<Colon>, JsonValue);
-type JsonArray = BracketedList<JsonValue, Ws<Comma>>;
-type JsonObject = BracedList<JsonMember, Ws<Comma>>;
+type JsonArray = Ws<BracketedList<JsonValue, Ws<Comma>>>;
+type JsonObject = Ws<BracedList<JsonMember, Ws<Comma>>>;
 
 #[derive(Debug, Clone, PartialEq, Parse)]
 #[parse(recursive)]
@@ -13,13 +13,13 @@ pub enum JsonValue {
     Bool(Ws<bool>),
     Number(Ws<f64>),
     String(JsonString),
-    Array(#[parse(from(JsonArray, |a| a.inner.into_items()))] Vec<JsonValue>),
+    Array(#[parse(from(JsonArray, |array| array.into_inner().inner.into_items()))] Vec<JsonValue>),
     Object(#[parse(from(JsonObject, object_to_map))] BTreeMap<String, JsonValue>),
 }
 
 fn object_to_map(object: JsonObject) -> BTreeMap<String, JsonValue> {
     let mut map = BTreeMap::new();
-    for member in object.inner.into_items() {
+    for member in object.into_inner().inner.into_items() {
         let (key, _colon, value) = unpack_and!(member, (JsonString, Ws<Colon>, JsonValue));
         map.insert(key.inner.into_inner(), value);
     }
