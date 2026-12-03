@@ -49,10 +49,19 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
     );
 
     let body = match &input.data {
-        Data::Struct(data_struct) => {
-            struct_like::expand_struct_body(data_struct, &attrs.crate_path, &parse_generics)
-        }
+        Data::Struct(data_struct) => struct_like::expand_struct_body(
+            data_struct,
+            &attrs.crate_path,
+            &parse_generics,
+            attrs.spanned,
+        ),
         Data::Enum(data_enum) => {
+            if attrs.spanned {
+                return Err(syn::Error::new_spanned(
+                    input,
+                    "`#[parse(spanned)]` is only supported for structs with a field named `span`",
+                ));
+            }
             enum_like::expand_enum_body(&input.ident, data_enum, &attrs.crate_path, &parse_generics)
         }
         Data::Union(_) => {

@@ -249,3 +249,18 @@ fn derive_parse_field_from_type_only_is_supported() {
     let parsed = parse_complete::<FromTypeOnlyField>("   5").unwrap();
     assert_eq!(parsed.value, 5);
 }
+
+#[derive(Debug, PartialEq, Parse)]
+#[parse(spanned)]
+struct SpannedItem {
+    #[parse(ws)]
+    value: i64,
+    span: typeward::error::SourceSpan,
+}
+
+#[test]
+fn derive_parse_spanned_captures_struct_span() {
+    let parsed = parse_complete::<SpannedItem>("42").unwrap();
+    assert_eq!(parsed.value, 42);
+    assert_eq!(parsed.span, typeward::error::SourceSpan::new(0, 2));
+}
