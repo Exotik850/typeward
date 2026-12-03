@@ -1,6 +1,5 @@
 use std::borrow::Cow;
 
-#[macro_export]
 macro_rules! filter_str {
     ($name:ident, $filter:expr) => {
         #[derive(Debug, Eq, Clone, Hash, Default, PartialOrd, Ord)]
@@ -101,7 +100,6 @@ filter_str!(Lower, char::is_lowercase);
 filter_str!(Ascii, |c: char| c.is_ascii());
 filter_str!(NonAscii, |c: char| !c.is_ascii());
 
-#[macro_export]
 macro_rules! parse_filtered {
     ($name:ident, $filter:expr, $($ty:ty),+) => {
 

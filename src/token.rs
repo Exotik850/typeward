@@ -14,6 +14,17 @@ pub trait Token: Default {
     const VALUE: &'static str;
 }
 
+/// Defines a single literal token type with a specific string value.
+/// 
+/// Examples:
+/// ```rs
+/// lit_token!(Bang, "!");
+/// 
+/// lit_token!(
+///     /// The `&` ampersand token.
+///     Amp, "&"
+/// );
+/// ```
 #[macro_export]
 macro_rules! lit_token {
     (

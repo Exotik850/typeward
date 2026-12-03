@@ -190,6 +190,13 @@ fn expected_tokens(error: &ParseError) -> Option<(Vec<&'static str>, &str)> {
     }
 }
 
+/// A macro to create an `Or` parser with two or more types.
+/// 
+/// Example:
+/// ```rs
+/// let parser = or!(i64, AlphaString);
+/// let parser = or!(i64, AlphaString, IdentifierString);
+/// ```
 #[macro_export]
 macro_rules! or {
     ($first:ty, $second:ty $(,)?) => {
@@ -200,6 +207,18 @@ macro_rules! or {
     };
 }
 
+/// A macro to match on an `Or` parser result with two or more patterns.
+/// 
+/// Example:
+/// ```rs
+/// let result = or!(i64, AlphaString, IdentifierString)::Left(42);
+/// let rendered = or_match!(
+///     result,
+///     n => format!("num:{n}"),
+///     alpha => format!("alpha:{}", alpha.value),
+///     ident => format!("ident:{}", ident.value),
+/// );
+/// ```
 #[macro_export]
 macro_rules! or_match {
     ($value:expr, $pattern:pat => $expr:expr $(,)?) => {
