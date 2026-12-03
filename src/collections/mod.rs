@@ -1,3 +1,5 @@
+//! Collection types and utilities for parsing
+
 pub mod collect;
 pub mod many;
 pub mod repeat;

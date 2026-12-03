@@ -1,3 +1,5 @@
+//! Error types and utilities for parsing.
+
 use std::{borrow::Cow, collections::HashSet, fmt, ops::Range};
 
 /// Default maximum character count for rendering input snippets in errors.

@@ -1,3 +1,5 @@
+//! Combinators for combining parsers and modifying their behavior.
+
 pub mod and;
 pub mod and_is;
 pub mod cut;

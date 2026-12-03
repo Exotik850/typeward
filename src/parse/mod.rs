@@ -1,3 +1,5 @@
+//! Parsing utilities and traits.
+
 mod complete;
 mod core;
 mod offset;

@@ -1,3 +1,5 @@
+//! Literal tokens and their definitions.
+
 use crate::{define_tokens, prelude::Kw};
 
 define_tokens!(

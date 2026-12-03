@@ -1,3 +1,5 @@
+//! Input types and traits for parsing.
+
 mod bytes_input;
 mod read_input_buf;
 mod read_input_stream;

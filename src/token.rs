@@ -1,3 +1,5 @@
+//! Token types and utilities for parsing.
+
 use crate::{
     error::ParseError,
     parse::{Parse, ParseOffsetContext, ParseOffsetInput, current_parse_offset},
