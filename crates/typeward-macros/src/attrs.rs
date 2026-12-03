@@ -1,12 +1,19 @@
+use darling::{FromDeriveInput, util::Flag};
 use syn::{
     DeriveInput, Expr, Field, GenericArgument, Path, PathArguments, Type, TypePath, parse_quote,
 };
 
+#[derive(FromDeriveInput)]
+#[darling(attributes(parse))]
 pub(crate) struct ContainerAttrs {
+    #[darling(rename = "crate", default = default_crate_path)]
     pub(crate) crate_path: Path,
-    pub(crate) recursive: bool,
-    pub(crate) ws_all: bool,
-    pub(crate) spanned: bool,
+    #[darling(default)]
+    pub(crate) recursive: Flag,
+    #[darling(default)]
+    pub(crate) ws_all: Flag,
+    #[darling(default)]
+    pub(crate) spanned: Flag,
 }
 
 pub(crate) struct FieldAttrs {
@@ -20,74 +27,13 @@ pub(crate) enum FieldMapper {
     Fallible(Expr),
 }
 
+fn default_crate_path() -> Path {
+    parse_quote!(::typeward)
+}
+
 impl ContainerAttrs {
     pub(crate) fn from_input(input: &DeriveInput) -> syn::Result<Self> {
-        let mut crate_path: Option<Path> = None;
-        let mut recursive = false;
-        let mut ws_all = false;
-        let mut spanned = false;
-
-        for attr in &input.attrs {
-            if !attr.path().is_ident("parse") {
-                continue;
-            }
-
-            attr.parse_nested_meta(|meta| {
-                if meta.path.is_ident("crate") {
-                    if crate_path.is_some() {
-                        return Err(meta.error("duplicate `crate` argument"));
-                    }
-
-                    let value = meta.value()?;
-                    crate_path = Some(value.parse::<Path>()?);
-                    Ok(())
-                } else if meta.path.is_ident("recursive") {
-                    if recursive {
-                        return Err(meta.error("duplicate `recursive` argument"));
-                    }
-
-                    if !meta.input.is_empty() {
-                        return Err(meta.error("`recursive` does not accept arguments"));
-                    }
-
-                    recursive = true;
-                    Ok(())
-                } else if meta.path.is_ident("ws_all") {
-                    if ws_all {
-                        return Err(meta.error("duplicate `ws_all` argument"));
-                    }
-
-                    if !meta.input.is_empty() {
-                        return Err(meta.error("`ws_all` does not accept arguments"));
-                    }
-
-                    ws_all = true;
-                    Ok(())
-                } else if meta.path.is_ident("spanned") {
-                    if spanned {
-                        return Err(meta.error("duplicate `spanned` argument"));
-                    }
-
-                    if !meta.input.is_empty() {
-                        return Err(meta.error("`spanned` does not accept arguments"));
-                    }
-
-                    spanned = true;
-                    Ok(())
-                } else {
-                    Err(meta.error(
-                        "unsupported parse attribute; expected `crate = path`, `recursive`, `spanned`, or `ws_all`",
-                    ))
-                }
-            })?;
-        }
-
-        Ok(Self {
-            crate_path: crate_path.unwrap_or_else(|| parse_quote!(::typeward)),
-            recursive,
-            ws_all,
-            spanned,
-        })
+        <Self as FromDeriveInput>::from_derive_input(input).map_err(Into::into)
     }
 }
 

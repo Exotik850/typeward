@@ -38,8 +38,11 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
         input_ident: unique_type_param(&input.generics, "__TypewardInput"),
     };
 
-    let all_parser_field_types =
-        fields::collect_all_parser_field_types(&input.data, &attrs.crate_path, attrs.ws_all)?;
+    let all_parser_field_types = fields::collect_all_parser_field_types(
+        &input.data,
+        &attrs.crate_path,
+        attrs.ws_all.is_present(),
+    )?;
 
     let impl_header = build_impl_header(
         input,
@@ -53,17 +56,23 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
             data_struct,
             &attrs.crate_path,
             &parse_generics,
-            attrs.ws_all,
-            attrs.spanned,
+            attrs.ws_all.is_present(),
+            attrs.spanned.is_present(),
         ),
         Data::Enum(data_enum) => {
-            if attrs.spanned {
+            if attrs.spanned.is_present() {
                 return Err(syn::Error::new_spanned(
                     input,
                     "`#[parse(spanned)]` is only supported for structs with a field named `span`",
                 ));
             }
-            enum_like::expand_enum_body(&input.ident, data_enum, &attrs.crate_path, &parse_generics, attrs.ws_all)
+            enum_like::expand_enum_body(
+                &input.ident,
+                data_enum,
+                &attrs.crate_path,
+                &parse_generics,
+                attrs.ws_all.is_present(),
+            )
         }
         Data::Union(_) => {
             return Err(syn::Error::new_spanned(
@@ -81,7 +90,7 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
     let input_ident = &parse_generics.input_ident;
     let crate_path = &attrs.crate_path;
 
-    let inner = if !attrs.recursive {
+    let inner = if !attrs.recursive.is_present() {
         check_recursive(&input.ident, &all_parser_field_types)?;
         body
     } else {
