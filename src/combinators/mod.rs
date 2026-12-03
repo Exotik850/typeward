@@ -32,8 +32,8 @@ pub use not::Not;
 pub use or::{Either, Or};
 pub use peek::Peek;
 pub use separated::{
-    CommaSeparated, CommaSeparated0, CommaSeparatedOne, CommaSeparatedVec, Punctuated, Punctuated1,
-    Separated, Separated0, SeparatedExact, SeparatedExact0, SeparatedIter,
+    CommaSeparated, CommaSeparated0, Separated, Separated0, SeparatedExact, SeparatedExact0,
+    SeparatedIter,
 };
 pub use span::{Span, SpanExt};
 pub use ws::{Ws, WsExt};
