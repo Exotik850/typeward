@@ -28,8 +28,8 @@ type SqlString = DelimitedExact<Ws<SingleQuote>, Ws<SingleQuote>, TakeTillToken<
 #[derive(Debug, Clone, PartialEq, Parse)]
 pub enum SqlValue {
     Null(Ignore<Ws<KwNull>>),
-    Boolean(#[parse(from(Ws<KwTrue>, |_| true))] bool),
-    BooleanFalse(#[parse(from(Ws<KwFalse>, |_| false))] bool),
+    Boolean(#[parse(flag(Ws<KwTrue>))] bool),
+    BooleanFalse(#[parse(flag(Ws<KwFalse>))] bool),
     Number(#[parse(ws)] i64),
     String(#[parse(from(SqlString))] String),
 }
