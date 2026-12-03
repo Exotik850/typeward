@@ -17,6 +17,7 @@ typeward-macros = { path = "crates/typeward-macros", optional = true, version = 
 
 [dev-dependencies]
 criterion = "0.8"
+serde_json = "1.0"
 
 [features]
 default = ["arrays", "macros"]

@@ -663,6 +663,7 @@ dependencies = [
  "fast-float2",
  "pastey",
  "serde",
+ "serde_json",
  "stable-pattern",
  "typeward-macros",
 ]
