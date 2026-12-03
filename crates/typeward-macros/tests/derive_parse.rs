@@ -422,6 +422,37 @@ fn derive_parse_default_attribute() {
     assert_eq!(without_value.end, Null);
 }
 
+#[derive(Debug, PartialEq, Parse)]
+struct CustomDefaultField(#[parse(default = 42)] i64);
+
+#[test]
+fn derive_parse_default_attribute_accepts_custom_expression() {
+    let with_value = parse_complete::<CustomDefaultField>("5").unwrap();
+    assert_eq!(with_value.0, 5);
+
+    let without_value = parse_complete::<CustomDefaultField>("").unwrap();
+    assert_eq!(without_value.0, 42);
+}
+
+#[derive(Debug, PartialEq, Parse)]
+struct NamedAttributeForms {
+    #[parse(from = Ws::<i64>, map = ws_into_inner)]
+    value: i64,
+    #[parse(flag = Ws::<KwNull>)]
+    has_null: bool,
+}
+
+#[test]
+fn derive_parse_accepts_name_value_attribute_forms() {
+    let with_flag = parse_complete::<NamedAttributeForms>("5 null").unwrap();
+    assert_eq!(with_flag.value, 5);
+    assert!(with_flag.has_null);
+
+    let without_flag = parse_complete::<NamedAttributeForms>("5").unwrap();
+    assert_eq!(without_flag.value, 5);
+    assert!(!without_flag.has_null);
+}
+
 #[test]
 fn derive_parse_ws_all_attribute() {
     let parsed = parse_complete::<WsAllFields>("   1    null").unwrap();
