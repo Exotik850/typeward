@@ -367,7 +367,7 @@ fn separated_element_type(ty: &Type) -> Type {
     // A parameterized collection usually exposes its item type as its single
     // generic argument, so use that directly. Otherwise leave the item type
     // to be inferred from the field's `From<Vec<T>>` implementation.
-    if let Type::Path(TypePath { qself: None, path }) = ty
+    if let Type::Path(TypePath { qself: None, path, attrs: _ }) = ty
         && let Some(segment) = path.segments.last()
         && let PathArguments::AngleBracketed(arguments) = &segment.arguments
     {

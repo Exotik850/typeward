@@ -1,6 +1,6 @@
 [package]
 name = "typeward-macros"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 license = "MIT"
 description = "Procedural macros for the Typeward parser combinator library."
@@ -11,10 +11,10 @@ keywords = ["macro", "typeward", "combinator", "rust"]
 proc-macro = true
 
 [dependencies]
-darling = "0.23"
+darling = "0.24"
 proc-macro2 = { version = "1.0", default-features = false }
 quote = { version = "1.0", default-features = false }
-syn = { version = "2.0", features = ["full", "visit"] }
+syn = { version = "3.0", features = ["full", "visit"] }
 
 [dev-dependencies]
 typeward = { path = "../..", version = "0.4", default-features = false }
