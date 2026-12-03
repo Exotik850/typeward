@@ -4,6 +4,7 @@ use crate::parse::Parse;
 ///
 /// `MIN` must be less than or equal to `MAX`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Repeat<T, const MIN: usize, const MAX: usize> {
     items: Vec<T>,
 }
@@ -81,8 +82,17 @@ pub type MinN<T, const N: usize> = Repeat<T, N, { usize::MAX }>;
 
 /// Parses `T` repeatedly until `U` succeeds without consuming input.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "T: serde::Serialize",
+        deserialize = "T: serde::Deserialize<'de>"
+    ))
+)]
 pub struct RepeatUntil<T, U> {
     items: Vec<T>,
+    #[cfg_attr(feature = "serde", serde(skip))]
     _marker: std::marker::PhantomData<U>,
 }
 

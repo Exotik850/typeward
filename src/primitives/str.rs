@@ -77,11 +77,20 @@ where
 
 /// Parses input up to the next occurrence of token `T`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "S: serde::Serialize",
+        deserialize = "S: serde::Deserialize<'de>"
+    ))
+)]
 pub struct TakeTillToken<T, S = String>
 where
     S: AsRef<str>,
 {
     value: S,
+    #[cfg_attr(feature = "serde", serde(skip))]
     _marker: std::marker::PhantomData<T>,
 }
 

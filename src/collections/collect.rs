@@ -2,8 +2,17 @@ use crate::{error::ParseResult, parse::Parse};
 
 /// Collects zero or more successful matches of `T` into `C`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "C: serde::Serialize",
+        deserialize = "C: serde::Deserialize<'de>"
+    ))
+)]
 pub struct Collect<T, C> {
     items: C,
+    #[cfg_attr(feature = "serde", serde(skip))]
     _marker: std::marker::PhantomData<T>,
 }
 

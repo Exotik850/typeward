@@ -5,6 +5,7 @@ use std::cmp::Reverse;
 
 /// Anchor metadata used to compute absolute parser offsets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ParseOffsetAnchor {
     start: usize,
     len: usize,

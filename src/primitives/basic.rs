@@ -10,6 +10,7 @@ pub type Success = ();
 
 /// A parser that always succeeds and consumes the rest of the input.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Rest<I> {
     value: I,
 }
@@ -49,6 +50,7 @@ pub type RestCowStr<'a> = Rest<Cow<'a, str>>;
 
 /// A parser that checks that the input is empty, and fails if it is not.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Eof;
 
 impl<'a, I> Parse<'a, I> for Eof
@@ -82,6 +84,7 @@ where
 /// `Or<A, B>` to forbid a second alternative) or to seed a [`crate::combinators::or::Or`]
 /// chain that is later extended.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Fail;
 
 impl<'a, I> Parse<'a, I> for Fail

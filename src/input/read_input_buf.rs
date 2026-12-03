@@ -9,6 +9,7 @@ use stable_pattern::Pattern;
 ///
 /// Keep this value alive for as long as parsed values borrow from the input.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ReadInputBuf {
     bytes: Vec<u8>,
 }
@@ -95,6 +96,7 @@ impl AsRef<[u8]> for ReadInputBuf {
 
 /// Borrowed, copyable parse input backed by bytes read from a [`Read`] source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ReadInput<'a> {
     bytes: &'a [u8],
 }

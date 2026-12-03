@@ -32,6 +32,7 @@ macro_rules! lit_token {
       $name:ident, $value:literal
     ) => {
         #[derive(Default, Copy, Clone, Debug, PartialEq, Eq, Hash)]
+        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
         $(#[$attr])*
         pub struct $name;
         impl $crate::token::Token for $name {

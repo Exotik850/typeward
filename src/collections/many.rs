@@ -3,6 +3,7 @@ pub type Many0<T> = Vec<T>;
 
 /// Parses one or more occurrences of `T`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Many1<T> {
     items: Vec<T>,
 }
