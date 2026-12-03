@@ -54,14 +54,17 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
             &attrs.crate_path,
             &parse_generics,
             attrs.ws_all,
+            attrs.spanned,
         ),
-        Data::Enum(data_enum) => enum_like::expand_enum_body(
-            &input.ident,
-            data_enum,
-            &attrs.crate_path,
-            &parse_generics,
-            attrs.ws_all,
-        ),
+        Data::Enum(data_enum) => {
+            if attrs.spanned {
+                return Err(syn::Error::new_spanned(
+                    input,
+                    "`#[parse(spanned)]` is only supported for structs with a field named `span`",
+                ));
+            }
+            enum_like::expand_enum_body(&input.ident, data_enum, &attrs.crate_path, &parse_generics, attrs.ws_all)
+        }
         Data::Union(_) => {
             return Err(syn::Error::new_spanned(
                 input,

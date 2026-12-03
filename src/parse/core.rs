@@ -29,6 +29,38 @@ pub trait Parse<'a, I: Input<'a> = &'a str>: Sized {
     fn parse_with_context(input: I, context: &mut ParseOffsetContext) -> ParseResult<(Self, I)>;
 }
 
+/// Extension helpers for parsing complete or prefix input.
+///
+/// This trait is implemented automatically for every [`Parse`] type, so it can
+/// be used without writing a manual wrapper for each grammar.
+pub trait ParseExt<'a, I: Input<'a> = &'a str>: Parse<'a, I> + Sized {
+    /// Parses a value and requires all input to be consumed.
+    fn parse_complete(input: I) -> ParseResult<Self>
+    where
+        I: ParseOffsetInput<'a>,
+    {
+        super::complete::parse_complete_input(input)
+    }
+
+    /// Parses a value and returns the remaining input.
+    fn parse_prefix(input: I) -> ParseResult<(Self, I)>
+    where
+        I: ParseOffsetInput<'a>,
+    {
+        let mut context = ParseOffsetContext::new();
+        with_parse_offset_scope(&mut context, input, |context| {
+            Self::parse_with_context(input, context)
+        })
+    }
+}
+
+impl<'a, I, T> ParseExt<'a, I> for T
+where
+    I: Input<'a>,
+    T: Parse<'a, I>,
+{
+}
+
 impl<'a, I> Parse<'a, I> for ()
 where
     I: Input<'a>,
@@ -217,6 +249,44 @@ where
     }
 }
 
+impl<T> Nested<T> {
+    /// Wraps a value in a nested parser result.
+    #[must_use]
+    pub fn new(value: T) -> Self {
+        Self(Box::new(value))
+    }
+
+    /// Returns the wrapped value.
+    #[must_use]
+    pub fn into_inner(self) -> T {
+        *self.0
+    }
+
+    /// Returns a reference to the wrapped value.
+    #[must_use]
+    pub fn as_inner(&self) -> &T {
+        &self.0
+    }
+
+    /// Returns a mutable reference to the wrapped value.
+    #[must_use]
+    pub fn as_inner_mut(&mut self) -> &mut T {
+        &mut self.0
+    }
+
+    /// Consumes the wrapper and returns the boxed value.
+    #[must_use]
+    pub fn into_boxed(self) -> Box<T> {
+        self.0
+    }
+}
+
+impl<T> From<T> for Nested<T> {
+    fn from(value: T) -> Self {
+        Self::new(value)
+    }
+}
+
 impl<T> std::ops::Deref for Nested<T> {
     type Target = T;
 
@@ -359,5 +429,16 @@ mod tests {
         assert_eq!(inner2.value, 3);
         assert!(inner2.inner.is_none());
         assert!(remaining.trim().is_empty());
+    }
+
+    #[test]
+    fn parse_ext_supports_complete_and_prefix_parsing() {
+        let (value, rest) =
+            <crate::combinators::Ws<i64> as ParseExt>::parse_prefix("42 tail").unwrap();
+        assert_eq!(value.into_inner(), 42);
+        assert_eq!(rest, " tail");
+
+        let value = <crate::combinators::Ws<i64> as ParseExt>::parse_complete(" 42 ").unwrap();
+        assert_eq!(value.into_inner(), 42);
     }
 }

@@ -428,3 +428,18 @@ fn derive_parse_ws_all_attribute() {
     assert_eq!(parsed.left, 1);
     assert_eq!(parsed.right, Null);
 }
+
+#[derive(Parse)]
+#[parse(spanned)]
+struct SpannedItem {
+    #[parse(ws)]
+    value: i64,
+    span: typeward::error::SourceSpan,
+}
+
+#[test]
+fn derive_parse_spanned_captures_struct_span() {
+    let parsed = parse_complete::<SpannedItem>("42").unwrap();
+    assert_eq!(parsed.value, 42);
+    assert_eq!(parsed.span, typeward::error::SourceSpan::new(0, 2));
+}

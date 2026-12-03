@@ -35,3 +35,34 @@ fn string_deref_supports_borrowed_take_while() {
     assert_eq!(matched, "abc");
     assert_eq!(rest, "123");
 }
+
+#[test]
+fn take_while1_requires_a_non_empty_match() {
+    let input = "abc123";
+    let (alpha, rest) = input.take_while1(char::is_alphabetic).unwrap();
+    assert_eq!(alpha, Cow::Borrowed("abc"));
+    assert_eq!(rest, "123");
+
+    assert!(input.take_while1(char::is_numeric).is_err());
+}
+
+#[test]
+fn take_till1_requires_a_non_empty_prefix() {
+    let input = "abc123";
+    let (alpha, rest) = input.take_till1(char::is_numeric).unwrap();
+    assert_eq!(alpha, Cow::Borrowed("abc"));
+    assert_eq!(rest, "123");
+
+    assert!(input.take_till1(char::is_alphabetic).is_err());
+}
+
+#[test]
+fn take_char1_reports_end_of_input() {
+    let (ch, rest) = "abc".take_char1().unwrap();
+    assert_eq!(ch, 'a');
+    assert_eq!(rest, "bc");
+    assert_eq!(
+        "".take_char1().unwrap_err(),
+        crate::error::ParseError::UnexpectedEOF
+    );
+}

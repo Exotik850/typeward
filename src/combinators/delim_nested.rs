@@ -1,4 +1,5 @@
 use crate::{
+    combinators::separated::Separated0,
     error::{ParseError, ParseResult, SourceSpan},
     literals::{LBrace, LBracket, LParen, RBrace, RBracket, RParen},
     parse::{Parse, ParseOffsetInput, current_parse_offset},
@@ -48,6 +49,13 @@ pub type Parenthesized<I> = DelimNested<LParen, RParen, I>;
 pub type Bracketed<I> = DelimNested<LBracket, RBracket, I>;
 /// Braced content, e.g. `{content}`
 pub type Braced<I> = DelimNested<LBrace, RBrace, I>;
+
+/// Parenthesized list content, e.g. `(a, b, c)`.
+pub type ParenthesizedList<T, S> = Parenthesized<Separated0<T, S>>;
+/// Bracketed list content, e.g. `[a, b, c]`.
+pub type BracketedList<T, S> = Bracketed<Separated0<T, S>>;
+/// Braced list content, e.g. `{a, b, c}`.
+pub type BracedList<T, S> = Braced<Separated0<T, S>>;
 
 impl<'a, I, Left, Right, Inner> Parse<'a, I> for DelimNested<Left, Right, Inner>
 where
@@ -162,7 +170,7 @@ mod tests {
         parse::{Parse, parse_complete},
     };
 
-    use super::DelimNested;
+    use super::{BracedList, DelimNested};
 
     #[test]
     fn nested_parses_balanced_parentheses() {
@@ -192,5 +200,14 @@ mod tests {
             err.to_string()
                 .contains("unexpected trailing input inside nested delimiter")
         );
+    }
+
+    #[test]
+    fn braced_list_alias_parses_items_and_trailing_comma() {
+        let (parsed, rest) =
+            BracedList::<i64, crate::combinators::ignore::Trim<Comma>>::parse("{1, 2, 3,}")
+                .unwrap();
+        assert_eq!(parsed.inner.items(), &[1, 2, 3]);
+        assert_eq!(rest, "");
     }
 }

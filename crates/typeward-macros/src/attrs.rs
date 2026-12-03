@@ -6,6 +6,7 @@ pub(crate) struct ContainerAttrs {
     pub(crate) crate_path: Path,
     pub(crate) recursive: bool,
     pub(crate) ws_all: bool,
+    pub(crate) spanned: bool,
 }
 
 pub(crate) struct FieldAttrs {
@@ -24,6 +25,7 @@ impl ContainerAttrs {
         let mut crate_path: Option<Path> = None;
         let mut recursive = false;
         let mut ws_all = false;
+        let mut spanned = false;
 
         for attr in &input.attrs {
             if !attr.path().is_ident("parse") {
@@ -61,9 +63,20 @@ impl ContainerAttrs {
 
                     ws_all = true;
                     Ok(())
+                } else if meta.path.is_ident("spanned") {
+                    if spanned {
+                        return Err(meta.error("duplicate `spanned` argument"));
+                    }
+
+                    if !meta.input.is_empty() {
+                        return Err(meta.error("`spanned` does not accept arguments"));
+                    }
+
+                    spanned = true;
+                    Ok(())
                 } else {
                     Err(meta.error(
-                        "unsupported parse attribute; expected `crate = path`, `recursive`, or `ws_all`",
+                        "unsupported parse attribute; expected `crate = path`, `recursive`, `spanned`, or `ws_all`",
                     ))
                 }
             })?;
@@ -73,6 +86,7 @@ impl ContainerAttrs {
             crate_path: crate_path.unwrap_or_else(|| parse_quote!(::typeward)),
             recursive,
             ws_all,
+            spanned,
         })
     }
 }

@@ -5,7 +5,7 @@ mod offset;
 pub use complete::{
     parse_complete, parse_complete_input, parse_complete_input_spanned, parse_complete_spanned,
 };
-pub use core::{Nested, Parse};
+pub use core::{Nested, Parse, ParseExt};
 pub use offset::{
     ParseOffsetAnchor, ParseOffsetContext, ParseOffsetInput, with_parse_recursion_guard,
 };
