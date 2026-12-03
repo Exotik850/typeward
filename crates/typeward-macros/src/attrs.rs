@@ -227,7 +227,7 @@ impl FieldAttrs {
 
                     parser_ty = Some(parse_quote!(::core::option::Option<#marker>));
                     mappers.push(FieldMapper::Infallible(parse_quote!(
-                        |__typeward_flag| __typeward_flag.is_some()
+                        |__typeward_flag| __typeward_flag.is_some().into()
                     )));
                     Ok(())
                 } else if meta.path.is_ident("default") {
