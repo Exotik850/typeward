@@ -529,11 +529,7 @@ where
         let mut matched = String::new();
         let mut cursor = self.start;
 
-        loop {
-            let Some((ch, width)) = self.next_char_at(cursor)? else {
-                break;
-            };
-
+        while let Some((ch, width)) = self.next_char_at(cursor)? {
             let mut encoded = [0_u8; 4];
             let ch_str = ch.encode_utf8(&mut encoded);
             if predicate.strip_prefix_of(ch_str).is_some() {
