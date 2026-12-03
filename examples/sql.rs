@@ -25,33 +25,25 @@ type DescKeyword = Ws<Kw<DescToken>>;
 type SqlIdentifier = Ws<Identifier>;
 type SqlString = DelimitedExact<Ws<SingleQuote>, Ws<SingleQuote>, TakeTillToken<SingleQuote>>;
 
-fn identifier_to_string(identifier: SqlIdentifier) -> String {
-    identifier.into_inner().value
-}
-
-fn string_to_string(value: SqlString) -> String {
-    value.into_inner().into_inner()
-}
-
 #[derive(Debug, Clone, PartialEq, Parse)]
 pub enum SqlValue {
     Null(Ignore<Ws<KwNull>>),
     Boolean(#[parse(from(Ws<KwTrue>, |_| true))] bool),
     BooleanFalse(#[parse(from(Ws<KwFalse>, |_| false))] bool),
     Number(#[parse(ws)] i64),
-    String(#[parse(from(SqlString, string_to_string))] String),
+    String(#[parse(from(SqlString))] String),
 }
 
 #[derive(Debug, Clone, PartialEq, Parse)]
 pub enum SelectItem {
     Wildcard(Ignore<Ws<Star>>),
-    Column(#[parse(from(SqlIdentifier, identifier_to_string))] String),
+    Column(#[parse(from(SqlIdentifier))] String),
 }
 
 #[derive(Debug, Clone, PartialEq, Parse)]
 pub struct WhereClause {
     _where: Ignore<WhereKeyword>,
-    #[parse(from(SqlIdentifier, identifier_to_string))]
+    #[parse(from(SqlIdentifier))]
     pub column: String,
     _equals: Ignore<Ws<Eq>>,
     pub value: SqlValue,
@@ -67,7 +59,7 @@ pub enum OrderDirection {
 pub struct OrderClause {
     _order: Ignore<OrderKeyword>,
     _by: Ignore<ByKeyword>,
-    #[parse(from(SqlIdentifier, identifier_to_string))]
+    #[parse(from(SqlIdentifier))]
     pub column: String,
     pub direction: Option<OrderDirection>,
 }
@@ -84,7 +76,7 @@ pub struct SqlQuery {
     _select: Ignore<SelectKeyword>,
     pub projection: Separated<SelectItem, Ws<Comma>>,
     _from: Ignore<FromKeyword>,
-    #[parse(from(SqlIdentifier, identifier_to_string))]
+    #[parse(from(SqlIdentifier))]
     pub table: String,
     pub where_clause: Option<WhereClause>,
     pub order_by: Option<OrderClause>,
