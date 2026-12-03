@@ -129,28 +129,49 @@ impl FieldAttrs {
                 } else if meta.path.is_ident("ignore") {
                     ensure_no_parser(&parser_ty, &meta)?;
 
-                    let content;
-                    syn::parenthesized!(content in meta.input);
-                    let parser = content.parse::<Type>()?;
-                    if !content.is_empty() {
-                        return Err(content.error("unexpected tokens in `ignore` argument"));
+                    let field_ty = &field.ty;
+
+                    if meta.input.is_empty() {
+                        // The field type is the parser, including any `Ignore<T>` wrapper,
+                        // and its parsed value is already the field's value.
+                        parser_ty = Some(field_ty.clone());
+                    } else {
+                        let content;
+                        syn::parenthesized!(content in meta.input);
+                        let parser = content.parse::<Type>()?;
+                        if !content.is_empty() {
+                            return Err(content.error("unexpected tokens in `ignore` argument"));
+                        }
+
+                        parser_ty = Some(parser);
+                        mappers.push(FieldMapper::Infallible(parse_quote!(|_| ())));
                     }
 
-                    parser_ty = Some(parser);
-                    mappers.push(FieldMapper::Infallible(parse_quote!(|_| ())));
                     Ok(())
                 } else if meta.path.is_ident("punct") {
                     ensure_no_parser(&parser_ty, &meta)?;
 
-                    let content;
-                    syn::parenthesized!(content in meta.input);
-                    let token = content.parse::<Type>()?;
-                    if !content.is_empty() {
-                        return Err(content.error("unexpected tokens in `punct` argument"));
+                    let field_ty = &field.ty;
+
+                    if meta.input.is_empty() {
+                        // Wrap the field's token type in whitespace handling, then map the
+                        // parsed `Ws<T>` back to the field's inner token type `T`.
+                        parser_ty = Some(parse_quote!(#crate_path::combinators::ws::Ws<#field_ty>));
+                        mappers.push(FieldMapper::Infallible(parse_quote!(
+                            |__typeward_punct| __typeward_punct.into_inner()
+                        )));
+                    } else {
+                        let content;
+                        syn::parenthesized!(content in meta.input);
+                        let token = content.parse::<Type>()?;
+                        if !content.is_empty() {
+                            return Err(content.error("unexpected tokens in `punct` argument"));
+                        }
+
+                        parser_ty = Some(parse_quote!(#crate_path::combinators::ws::Ws<#token>));
+                        mappers.push(FieldMapper::Infallible(parse_quote!(|_| ())));
                     }
 
-                    parser_ty = Some(parse_quote!(#crate_path::combinators::ws::Ws<#token>));
-                    mappers.push(FieldMapper::Infallible(parse_quote!(|_| ())));
                     Ok(())
                 } else if meta.path.is_ident("separated0") {
                     ensure_no_parser(&parser_ty, &meta)?;
@@ -162,7 +183,7 @@ impl FieldAttrs {
                         return Err(content.error("unexpected tokens in `separated0` argument"));
                     }
 
-                    let element = vec_element_type(&field.ty)?;
+                    let element = separated_element_type(&field.ty);
                     parser_ty = Some(parse_quote!(
                         #crate_path::combinators::Separated0<
                             #element,
@@ -170,7 +191,7 @@ impl FieldAttrs {
                         >
                     ));
                     mappers.push(FieldMapper::Infallible(parse_quote!(
-                        |__typeward_items| __typeward_items.into_items()
+                        |__typeward_items| __typeward_items.into_items().into()
                     )));
                     Ok(())
                 } else if meta.path.is_ident("separated1") {
@@ -183,7 +204,7 @@ impl FieldAttrs {
                         return Err(content.error("unexpected tokens in `separated1` argument"));
                     }
 
-                    let element = vec_element_type(&field.ty)?;
+                    let element = separated_element_type(&field.ty);
                     parser_ty = Some(parse_quote!(
                         #crate_path::combinators::Separated<
                             #element,
@@ -191,7 +212,7 @@ impl FieldAttrs {
                         >
                     ));
                     mappers.push(FieldMapper::Infallible(parse_quote!(
-                        |__typeward_items| __typeward_items.into_items()
+                        |__typeward_items| __typeward_items.into_items().into()
                     )));
                     Ok(())
                 } else if meta.path.is_ident("flag") {
@@ -246,7 +267,7 @@ impl FieldAttrs {
                     Ok(())
                 } else {
                     Err(meta.error(
-                        "unsupported parse field attribute; expected `ws`, `from(Type[, mapper])`, `ignore(Type)`, `punct(Token)`, `separated0(Separator)`, `separated1(Separator)`, `flag(Marker)`, `default`, `map(expr)`, or `try_map(expr)`",
+                        "unsupported parse field attribute; expected `ws`, `from(Type[, mapper])`, `ignore`, `punct`, `separated0(Separator)`, `separated1(Separator)`, `flag(Marker)`, `default`, `map(expr)`, or `try_map(expr)`",
                     ))
                 }
             })?;
@@ -299,10 +320,12 @@ fn ensure_no_parser(
     }
 }
 
-fn vec_element_type(ty: &Type) -> syn::Result<Type> {
+fn separated_element_type(ty: &Type) -> Type {
+    // A parameterized collection usually exposes its item type as its single
+    // generic argument, so use that directly. Otherwise leave the item type
+    // to be inferred from the field's `From<Vec<T>>` implementation.
     if let Type::Path(TypePath { qself: None, path }) = ty
         && let Some(segment) = path.segments.last()
-        && segment.ident == "Vec"
         && let PathArguments::AngleBracketed(arguments) = &segment.arguments
     {
         let mut types = arguments.args.iter().filter_map(|argument| match argument {
@@ -313,12 +336,9 @@ fn vec_element_type(ty: &Type) -> syn::Result<Type> {
         if let Some(element) = types.next()
             && types.next().is_none()
         {
-            return Ok(element);
+            return element;
         }
     }
 
-    Err(syn::Error::new_spanned(
-        ty,
-        "`separated0` and `separated1` require a `Vec<T>` field",
-    ))
+    parse_quote!(_)
 }
