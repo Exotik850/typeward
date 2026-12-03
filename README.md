@@ -20,14 +20,14 @@ This crate is an alternative to `nom` for creating structs that can be parsed by
 
 ```toml
 [dependencies]
-typeward = "0.3"
+typeward = "0.4"
 ```
 
 The `macros` feature (enabled by default) provides the `#[derive(Parse)]` macro. Disable it with `default-features = false` if you only need the combinator library.
 
 ## Quick Start
 
-```rust
+```rust,ignore
 use typeward::prelude::*;
 
 // Parse a complete input string
@@ -36,7 +36,7 @@ let value = parse_complete::<f64>("3.14 remainder")?;
 
 Import the prelude to get access to core traits, combinators, primitives, and the derive macro:
 
-```rust
+```rust,ignore
 use typeward::prelude::*;
 ```
 
@@ -51,7 +51,7 @@ use typeward::prelude::*;
 
 Parsers are expressed as types and composed together:
 
-```rust
+```rust,ignore
 // A quoted string: "..."
 type QuotedString = DelimitedExact<DoubleQuote, DoubleQuote, TakeTillToken<DoubleQuote>>;
 
@@ -68,7 +68,7 @@ type FallibleValue = Result<Value, ParseError>;
 
 ### Implementing `Parse` for Custom Types
 
-```rust
+```rust,ignore
 #[derive(Debug, Clone)]
 struct Point {
     x: f64,
@@ -92,7 +92,7 @@ impl<'a> Parse<'a> for Point {
 
 Enable the `macros` feature and derive `Parse` automatically:
 
-```rust
+```rust,ignore
 #[derive(Parse)]
 struct Point {
     #[parse(ws)]
