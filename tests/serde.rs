@@ -65,6 +65,7 @@ fn combinator_outputs_roundtrip() {
         inner: 5_i32,
         right: RBracket,
     });
+    roundtrip(&Ignore::<NotSerializable>::default());
     roundtrip(&IgnoreMany::<NotSerializable>::new());
     roundtrip(&IgnoreMany1::<NotSerializable>::new());
     roundtrip(&Count::<NotSerializable>::new(3));
