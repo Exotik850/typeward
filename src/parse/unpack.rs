@@ -77,7 +77,7 @@ impl_unpack_identity!(
     f64,
 );
 
-impl<'a> Unpackable for &'a str {}
+impl Unpackable for &str {}
 
 impl<'a> Unpackable for Cow<'a, str> {}
 
