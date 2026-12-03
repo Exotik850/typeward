@@ -2,7 +2,6 @@ use super::{ParseOffsetContext, ParseOffsetInput, with_parse_offset_scope};
 use crate::error::{ParseError, ParseResult};
 use crate::input::{BorrowInput, Input};
 use std::borrow::Cow;
-use std::str::FromStr;
 
 /// A trait for types that can be parsed from an abstract input.
 ///
