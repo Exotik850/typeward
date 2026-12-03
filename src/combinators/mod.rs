@@ -34,4 +34,4 @@ pub use separated::{
     SeparatedIter,
 };
 pub use span::{Span, SpanExt};
-pub use ws::{Ws, WsExt};
+pub use ws::{PaddedWs, Spaced, SpacedExt, Ws, WsExt};
