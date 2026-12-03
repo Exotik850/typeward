@@ -3,8 +3,8 @@ use typeward::prelude::*;
 
 type JsonString = DelimitedExact<Ws<DoubleQuote>, DoubleQuote, TakeTillToken<DoubleQuote>>;
 type JsonMember = and!(JsonString, Ws<Colon>, JsonValue);
-type JsonArray = Delimited<Ws<LBracket>, Ws<RBracket>, Separated0<JsonValue, Ws<Comma>>>;
-type JsonObject = Delimited<Ws<LBrace>, Ws<RBrace>, Separated0<JsonMember, Ws<Comma>>>;
+type JsonArray = BracketedList<JsonValue, Ws<Comma>>;
+type JsonObject = BracedList<JsonMember, Ws<Comma>>;
 
 #[derive(Debug, Clone, PartialEq, Parse)]
 #[parse(recursive)]
