@@ -42,8 +42,8 @@ pub mod prelude {
     };
     pub use crate::literals::*;
     pub use crate::parse::{
-        Parse, ParseOffsetContext, ParseOffsetInput, parse_complete, parse_complete_input,
-        parse_complete_input_spanned, parse_complete_spanned,
+        Parse, ParseExt, ParseOffsetContext, ParseOffsetInput, parse_complete,
+        parse_complete_input, parse_complete_input_spanned, parse_complete_spanned,
     };
     pub use crate::primitives::prelude::*;
     pub use crate::token::Token;
