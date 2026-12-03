@@ -39,7 +39,7 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
     };
 
     let all_parser_field_types =
-        fields::collect_all_parser_field_types(&input.data, &attrs.crate_path)?;
+        fields::collect_all_parser_field_types(&input.data, &attrs.crate_path, attrs.ws_all)?;
 
     let impl_header = build_impl_header(
         input,
@@ -53,6 +53,7 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
             data_struct,
             &attrs.crate_path,
             &parse_generics,
+            attrs.ws_all,
             attrs.spanned,
         ),
         Data::Enum(data_enum) => {
@@ -62,7 +63,7 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
                     "`#[parse(spanned)]` is only supported for structs with a field named `span`",
                 ));
             }
-            enum_like::expand_enum_body(&input.ident, data_enum, &attrs.crate_path, &parse_generics)
+            enum_like::expand_enum_body(&input.ident, data_enum, &attrs.crate_path, &parse_generics, attrs.ws_all)
         }
         Data::Union(_) => {
             return Err(syn::Error::new_spanned(

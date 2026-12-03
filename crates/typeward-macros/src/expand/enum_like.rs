@@ -12,6 +12,7 @@ pub(crate) fn expand_enum_body(
     data_enum: &DataEnum,
     crate_path: &Path,
     parse_generics: &ParseGenerics,
+    ws_all: bool,
 ) -> syn::Result<TokenStream> {
     if data_enum.variants.is_empty() {
         return Err(syn::Error::new_spanned(
@@ -29,6 +30,7 @@ pub(crate) fn expand_enum_body(
                 &variant.fields,
                 crate_path,
                 parse_generics,
+                ws_all,
                 &format!("__typeward_variant_{index}"),
             )?;
             let variant_ident = &variant.ident;

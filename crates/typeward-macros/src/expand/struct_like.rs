@@ -11,6 +11,7 @@ pub(crate) fn expand_struct_body(
     data_struct: &DataStruct,
     crate_path: &Path,
     parse_generics: &ParseGenerics,
+    ws_all: bool,
     spanned: bool,
 ) -> syn::Result<TokenStream> {
     if !spanned {
@@ -18,6 +19,7 @@ pub(crate) fn expand_struct_body(
             &data_struct.fields,
             crate_path,
             parse_generics,
+            ws_all,
             "__typeward_struct_field",
         )?;
 
@@ -65,6 +67,7 @@ pub(crate) fn expand_struct_body(
         &parse_fields,
         crate_path,
         parse_generics,
+        ws_all,
         "__typeward_struct_field",
     )?;
 
