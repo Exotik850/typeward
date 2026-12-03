@@ -3,6 +3,7 @@ use std::borrow::Cow;
 macro_rules! filter_str {
     ($name:ident, $filter:expr) => {
         #[derive(Debug, Eq, Clone, Hash, Default, PartialOrd, Ord)]
+        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
         #[doc = concat!("Parses a maximal prefix accepted by `", stringify!($name), "`.")]
         pub struct $name<S = String>
         where
@@ -104,6 +105,7 @@ macro_rules! parse_filtered {
     ($name:ident, $filter:expr, $($ty:ty),+) => {
 
         #[derive(Debug, PartialEq, Eq, Clone, Hash, Default, PartialOrd, Ord)]
+        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
         #[doc = concat!("Parses `T` and succeeds only when the value satisfies the `", stringify!($name), "` predicate.")]
         pub struct $name<T>(pub T);
         $(

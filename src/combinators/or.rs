@@ -5,6 +5,7 @@ use crate::{
 
 /// Tries `A` and then `B`, retaining the output from the branch that succeeds.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Or<A, B> {
     /// The first parser succeeded.
     Left(A),
@@ -191,7 +192,7 @@ fn expected_tokens(error: &ParseError) -> Option<(Vec<&'static str>, &str)> {
 }
 
 /// A macro to create an `Or` parser with two or more types.
-/// 
+///
 /// Example:
 /// ```rs
 /// let parser = or!(i64, AlphaString);
@@ -208,7 +209,7 @@ macro_rules! or {
 }
 
 /// A macro to match on an `Or` parser result with two or more patterns.
-/// 
+///
 /// Example:
 /// ```rs
 /// let result = or!(i64, AlphaString, IdentifierString)::Left(42);

@@ -8,6 +8,7 @@ use crate::{
 
 /// Wraps a parser output with the input span it consumed.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Span<P> {
     /// The parsed value.
     pub inner: P,

@@ -16,6 +16,7 @@ use crate::parse::Parse;
 /// * `E` - The end delimiter token type
 /// * `I` - The inner content parser type
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Delimited<S, E, I> {
     /// The parsed start delimiter token.
     pub start: S,
@@ -31,6 +32,7 @@ pub type Padded<E, I> = Delimited<E, E, I>;
 /// A parser that matches content wrapped between start and end tokens without
 /// automatic whitespace trimming.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct DelimitedExact<S, E, I> {
     /// The parsed start delimiter.
     pub start: S,

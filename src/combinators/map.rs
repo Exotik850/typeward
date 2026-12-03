@@ -1,7 +1,16 @@
 /// A parser that applies `F` to the output of `T` to get `U`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "U: serde::Serialize",
+        deserialize = "U: serde::Deserialize<'de>"
+    ))
+)]
 pub struct Map<T, U, F = IntoMap> {
     value: U,
+    #[cfg_attr(feature = "serde", serde(skip))]
     _marker: std::marker::PhantomData<(T, F)>,
 }
 
@@ -13,6 +22,7 @@ pub trait MapFunction<T, U> {
 
 /// A default mapping function that uses `From` to convert `T` into `U`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct IntoMap;
 impl<T, U> MapFunction<T, U> for IntoMap
 where
@@ -72,8 +82,17 @@ where
 
 /// A parser that applies a fallible mapping function `F` to the output of `T` to get `U`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "U: serde::Serialize",
+        deserialize = "U: serde::Deserialize<'de>"
+    ))
+)]
 pub struct TryMap<T, U, F = TryIntoMap> {
     value: U,
+    #[cfg_attr(feature = "serde", serde(skip))]
     _marker: std::marker::PhantomData<(T, F)>,
 }
 
@@ -85,6 +104,7 @@ pub trait TryMapFunction<T, U> {
 }
 /// A default try-mapping function that uses `TryFrom` to convert `T` into `U`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TryIntoMap;
 impl<T, U> TryMapFunction<T, U> for TryIntoMap
 where

@@ -14,6 +14,7 @@ This crate is an alternative to `nom` for creating structs that can be parsed by
 - **Derive macro**: `#[derive(Parse)]` generates parser implementations for structs, enums, and unions
 - **Borrowed + streaming-friendly input model**: parse borrowed values from `BorrowInput` types (`&str`, `&[u8]`, `ReadInput`) or parse owned values from any `Input` implementation, including streaming inputs
 - **Span support**: track source locations with `SourceSpan` for error reporting
+- **Optional serde support**: enable the `serde` feature to serialize and deserialize parser outputs and error types
 - **Zero global state**: thread-safe parse context passed explicitly through parse calls
 
 ## Installation

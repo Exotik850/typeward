@@ -1,7 +1,16 @@
 /// Succeeds only when `P` fails, then parses and returns `S`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "S: serde::Serialize",
+        deserialize = "S: serde::Deserialize<'de>"
+    ))
+)]
 pub struct Not<P, S = &'static str> {
     value: S,
+    #[cfg_attr(feature = "serde", serde(skip))]
     _marker: std::marker::PhantomData<P>,
 }
 

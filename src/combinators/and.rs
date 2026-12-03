@@ -2,6 +2,7 @@ use crate::{error::ParseResult, parse::Parse};
 
 /// Parses `A` followed by `B` and retains both outputs.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct And<A, B> {
     /// Output parsed by `A`.
     pub left: A,

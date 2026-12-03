@@ -4,6 +4,7 @@ use crate::{error::ParseResult, parse::Parse};
 ///
 /// Useful for lookahead or peeking at upcoming input without advancing the parser state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Peek<P> {
     value: P,
 }

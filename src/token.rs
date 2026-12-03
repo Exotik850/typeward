@@ -15,16 +15,17 @@ pub trait Token: Default {
 }
 
 /// Defines a single literal token type with a specific string value.
-/// 
+///
 /// Examples:
 /// ```rs
 /// lit_token!(Bang, "!");
-/// 
+///
 /// lit_token!(
 ///     /// The `&` ampersand token.
 ///     Amp, "&"
 /// );
 /// ```
+#[cfg(not(feature = "serde"))]
 #[macro_export]
 macro_rules! lit_token {
     (
@@ -32,6 +33,23 @@ macro_rules! lit_token {
       $name:ident, $value:literal
     ) => {
         #[derive(Default, Copy, Clone, Debug, PartialEq, Eq, Hash)]
+        $(#[$attr])*
+        pub struct $name;
+        impl $crate::token::Token for $name {
+            const VALUE: &'static str = $value;
+        }
+    };
+}
+
+#[cfg(feature = "serde")]
+#[macro_export]
+macro_rules! lit_token {
+    (
+      $(#[$attr:meta])*
+      $name:ident, $value:literal
+    ) => {
+        #[derive(Default, Copy, Clone, Debug, PartialEq, Eq, Hash)]
+        #[derive($crate::__private::Serialize, $crate::__private::Deserialize)]
         $(#[$attr])*
         pub struct $name;
         impl $crate::token::Token for $name {

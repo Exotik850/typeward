@@ -89,6 +89,7 @@ where
 macro_rules! separated_type {
     ($(#[$attr:meta])* $name:ident) => {
         #[derive(Debug, Clone, PartialEq, Eq)]
+        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
         /// A parser that matches a sequence of `T` separated by `S`.
         ///
         $(#[$attr])*

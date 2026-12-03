@@ -20,6 +20,7 @@ pub trait KeywordBoundary {
 /// Alphanumeric and underscore characters are considered identifier
 /// continuations and therefore not valid keyword boundaries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct IdentBoundary;
 
 impl KeywordBoundary for IdentBoundary {
@@ -32,8 +33,17 @@ impl KeywordBoundary for IdentBoundary {
 ///
 /// This avoids prefix-footguns like parsing `null` from `nullish`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "T: serde::Serialize",
+        deserialize = "T: serde::Deserialize<'de>"
+    ))
+)]
 pub struct Keyword<T, B = IdentBoundary> {
     token: T,
+    #[cfg_attr(feature = "serde", serde(skip))]
     _boundary: PhantomData<B>,
 }
 
