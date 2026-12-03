@@ -11,6 +11,7 @@ keywords = ["macro", "typeward", "combinator", "rust"]
 proc-macro = true
 
 [dependencies]
+darling = "0.23"
 proc-macro2 = { version = "1.0", default-features = false }
 quote = { version = "1.0", default-features = false }
 syn = { version = "2.0", features = ["full", "visit"] }
