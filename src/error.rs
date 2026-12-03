@@ -171,6 +171,11 @@ pub enum ParseError {
     /// combinators. Produced by I/O failures, invalid UTF-8 in streaming
     /// sources, exceeded replay windows, etc.
     Fatal(Box<ParseError>),
+    /// Wraps another parse error with human-readable context.
+    Context {
+        context: Cow<'static, str>,
+        source: Box<ParseError>,
+    },
     /// Wraps another parse error with a source span.
     WithSpan {
         span: SourceSpan,
@@ -205,6 +210,7 @@ impl fmt::Display for ParseError {
             ParseError::UnexpectedEOF => write!(f, "unexpected end of input"),
             ParseError::Custom(msg) => write!(f, "{msg}"),
             ParseError::Fatal(source) => write!(f, "fatal: {source}"),
+            ParseError::Context { context, source } => write!(f, "{context}: {source}"),
             ParseError::WithSpan { span, source } => write!(f, "{source} at {span}"),
         }
     }
@@ -213,7 +219,9 @@ impl fmt::Display for ParseError {
 impl std::error::Error for ParseError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            ParseError::WithSpan { source, .. } | ParseError::Fatal(source) => Some(source),
+            ParseError::WithSpan { source, .. }
+            | ParseError::Fatal(source)
+            | ParseError::Context { source, .. } => Some(source),
             _ => None,
         }
     }
@@ -230,6 +238,21 @@ impl ParseError {
     #[must_use]
     pub fn custom_at<S: Into<Cow<'static, str>>>(msg: S, span: SourceSpan) -> Self {
         Self::custom(msg).with_span(span)
+    }
+
+    /// Wrap this error with additional human-readable context.
+    #[must_use]
+    pub fn with_context<S: Into<Cow<'static, str>>>(self, context: S) -> Self {
+        ParseError::Context {
+            context: context.into(),
+            source: Box::new(self),
+        }
+    }
+
+    /// Alias for [`Self::with_context`].
+    #[must_use]
+    pub fn context<S: Into<Cow<'static, str>>>(self, context: S) -> Self {
+        self.with_context(context)
     }
 
     /// Build an [`Self::UnexpectedToken`] error with the `found` snippet eagerly
@@ -283,7 +306,9 @@ impl ParseError {
     pub fn is_fatal(&self) -> bool {
         match self {
             ParseError::Fatal(_) => true,
-            ParseError::WithSpan { source, .. } => source.is_fatal(),
+            ParseError::WithSpan { source, .. } | ParseError::Context { source, .. } => {
+                source.is_fatal()
+            }
             _ => false,
         }
     }
@@ -315,7 +340,7 @@ impl ParseError {
     pub fn span(&self) -> Option<SourceSpan> {
         match self {
             ParseError::WithSpan { span, .. } => Some(*span),
-            ParseError::Fatal(source) => source.span(),
+            ParseError::Fatal(source) | ParseError::Context { source, .. } => source.span(),
             _ => None,
         }
     }
@@ -352,7 +377,9 @@ impl ParseError {
     #[must_use]
     pub fn root_cause(&self) -> &ParseError {
         match self {
-            ParseError::WithSpan { source, .. } | ParseError::Fatal(source) => source.root_cause(),
+            ParseError::WithSpan { source, .. }
+            | ParseError::Fatal(source)
+            | ParseError::Context { source, .. } => source.root_cause(),
             _ => self,
         }
     }
@@ -560,5 +587,29 @@ mod tests {
         assert!(rendered.contains("line 2, column 11"));
         assert!(rendered.contains("2 | let beta = ;"));
         assert!(rendered.contains("^"));
+    }
+
+    #[test]
+    fn error_context_wraps_display_and_source_chain() {
+        let err = ParseError::custom("missing value").with_context("while parsing record");
+
+        assert_eq!(err.to_string(), "while parsing record: missing value");
+        assert_eq!(
+            err.root_cause(),
+            &ParseError::Custom(Cow::Borrowed("missing value"))
+        );
+        assert!(std::error::Error::source(&err).is_some());
+    }
+
+    #[test]
+    fn error_context_preserves_span_and_fatal_state() {
+        let err = ParseError::custom("boom")
+            .with_span(5..9)
+            .with_context("in item")
+            .into_fatal();
+
+        assert!(err.is_fatal());
+        assert_eq!(err.span(), Some(SourceSpan::new(5, 9)));
+        assert_eq!(err.root_cause(), &ParseError::Custom(Cow::Borrowed("boom")));
     }
 }
