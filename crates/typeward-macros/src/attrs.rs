@@ -1,10 +1,8 @@
 use darling::{FromDeriveInput, FromField, FromMeta, ast::NestedMeta, util::Flag};
-use proc_macro2::Span;
 use syn::{
     DeriveInput, Expr, Field, GenericArgument, Path, PathArguments, Token, Type, TypePath,
     parse::{Parse, ParseStream},
     parse_quote,
-    spanned::Spanned,
 };
 
 #[derive(FromDeriveInput)]
@@ -31,58 +29,52 @@ pub(crate) enum FieldMapper {
     Fallible(Expr),
 }
 
+/// Staging struct which lets darling handle dispatch and duplicate detection for
+/// every field attribute.
 #[derive(FromField)]
 #[darling(attributes(parse))]
-struct RawFieldAttrs {
+struct FieldAttrsInput {
+    #[darling(default)]
+    ws: Flag,
+    #[darling(default)]
+    ignore: Option<MaybeParenthesized<Type>>,
+    #[darling(default)]
+    punct: Option<MaybeParenthesized<Type>>,
+    #[darling(default)]
+    separated0: Option<Parenthesized<Type>>,
+    #[darling(default)]
+    separated1: Option<Parenthesized<Type>>,
+    #[darling(default)]
+    flag: Option<Parenthesized<Type>>,
+    #[darling(default)]
+    default: Option<DefaultValue>,
     #[darling(flatten)]
-    directives: FieldDirectives,
+    mappers: MapperPipeline,
 }
 
+/// Keeps `from`, `map`, and `try_map` in declaration order so mapper pipelines
+/// behave exactly as they are written.
 #[derive(Default)]
-struct FieldDirectives {
-    directives: Vec<FieldDirective>,
-}
-
-struct FieldDirective {
-    span: Span,
-    kind: FieldDirectiveKind,
-}
-
-enum FieldDirectiveKind {
-    From {
-        parser_ty: Type,
-        mapper: Option<Expr>,
-    },
-    Ws,
-    Ignore {
-        parser_ty: Option<Type>,
-    },
-    Punct {
-        token_ty: Option<Type>,
-    },
-    Separated0 {
-        separator: Type,
-    },
-    Separated1 {
-        separator: Type,
-    },
-    Flag {
-        marker: Type,
-    },
-    Default {
-        value: Option<Expr>,
-    },
-    Map {
-        mapper: Expr,
-    },
-    TryMap {
-        mapper: Expr,
-    },
+struct MapperPipeline {
+    parser_ty: Option<Type>,
+    steps: Vec<FieldMapper>,
 }
 
 struct FromArgs {
     parser_ty: Type,
     mapper: Option<Expr>,
+}
+
+struct Parenthesized<T>(T);
+
+enum MaybeParenthesized<T> {
+    Whole,
+    Value(T),
+}
+
+enum DefaultValue {
+    Default,
+    Expr(Expr),
 }
 
 impl Parse for FromArgs {
@@ -102,111 +94,89 @@ impl Parse for FromArgs {
     }
 }
 
-impl FromMeta for FieldDirectives {
+impl FromMeta for MapperPipeline {
     fn from_list(items: &[NestedMeta]) -> darling::Result<Self> {
-        let directives = items
-            .iter()
-            .map(parse_directive)
-            .collect::<darling::Result<Vec<_>>>()?;
+        let mut pipeline = Self::default();
 
-        Ok(Self { directives })
+        for item in items {
+            let NestedMeta::Meta(meta) = item else {
+                return Err(darling::Error::custom(
+                    "expected a `name` or `name(...)` parse attribute",
+                )
+                .with_span(item));
+            };
+
+            let path = meta.path();
+            if path.is_ident("from") {
+                if pipeline.parser_ty.is_some() {
+                    return Err(darling::Error::duplicate_field("from").with_span(meta));
+                }
+
+                let FromArgs { parser_ty, mapper } = parse_parenthesized(meta)?;
+                pipeline.parser_ty = Some(parser_ty);
+                if let Some(mapper) = mapper {
+                    pipeline.steps.push(FieldMapper::Infallible(mapper));
+                }
+            } else if path.is_ident("map") {
+                pipeline
+                    .steps
+                    .push(FieldMapper::Infallible(parse_parenthesized(meta)?));
+            } else if path.is_ident("try_map") {
+                pipeline
+                    .steps
+                    .push(FieldMapper::Fallible(parse_parenthesized(meta)?));
+            } else {
+                return Err(darling::Error::unknown_field_path(path).with_span(meta));
+            }
+        }
+
+        Ok(pipeline)
     }
 }
 
-fn parse_directive(item: &NestedMeta) -> darling::Result<FieldDirective> {
-    let NestedMeta::Meta(meta) = item else {
-        return Err(
-            darling::Error::custom("expected a `name` or `name(...)` parse attribute")
-                .with_span(item),
-        );
-    };
-
-    let span = meta.span();
-    let path = meta.path();
-    let kind = if path.is_ident("from") {
-        let args = parse_list::<FromArgs>(meta)?;
-        FieldDirectiveKind::From {
-            parser_ty: args.parser_ty,
-            mapper: args.mapper,
-        }
-    } else if path.is_ident("ws") {
-        ensure_word(meta, "ws")?;
-        FieldDirectiveKind::Ws
-    } else if path.is_ident("ignore") {
-        FieldDirectiveKind::Ignore {
-            parser_ty: parse_optional_type(meta)?,
-        }
-    } else if path.is_ident("punct") {
-        FieldDirectiveKind::Punct {
-            token_ty: parse_optional_type(meta)?,
-        }
-    } else if path.is_ident("separated0") {
-        FieldDirectiveKind::Separated0 {
-            separator: parse_list::<Type>(meta)?,
-        }
-    } else if path.is_ident("separated1") {
-        FieldDirectiveKind::Separated1 {
-            separator: parse_list::<Type>(meta)?,
-        }
-    } else if path.is_ident("flag") {
-        FieldDirectiveKind::Flag {
-            marker: parse_list::<Type>(meta)?,
-        }
-    } else if path.is_ident("default") {
-        FieldDirectiveKind::Default {
-            value: parse_optional_expr(meta)?,
-        }
-    } else if path.is_ident("map") {
-        FieldDirectiveKind::Map {
-            mapper: parse_list::<Expr>(meta)?,
-        }
-    } else if path.is_ident("try_map") {
-        FieldDirectiveKind::TryMap {
-            mapper: parse_list::<Expr>(meta)?,
-        }
-    } else {
-        return Err(darling::Error::custom(
-            "unsupported parse field attribute; expected `ws`, `from(Type[, mapper])`, `ignore`, `punct`, `separated0(Separator)`, `separated1(Separator)`, `flag(Marker)`, `default`, `map(expr)`, or `try_map(expr)`",
-        )
-        .with_span(meta));
-    };
-
-    Ok(FieldDirective { span, kind })
+impl<T: Parse> FromMeta for Parenthesized<T> {
+    fn from_meta(meta: &syn::Meta) -> darling::Result<Self> {
+        parse_parenthesized(meta).map(Self)
+    }
 }
 
-fn parse_list<T: Parse>(meta: &syn::Meta) -> darling::Result<T> {
+impl<T: Parse> FromMeta for MaybeParenthesized<T> {
+    fn from_word() -> darling::Result<Self> {
+        Ok(Self::Whole)
+    }
+
+    fn from_meta(meta: &syn::Meta) -> darling::Result<Self> {
+        match meta {
+            syn::Meta::Path(_) => Ok(Self::Whole),
+            syn::Meta::List(_) => parse_parenthesized(meta).map(Self::Value),
+            syn::Meta::NameValue(_) => {
+                Err(darling::Error::custom("expected parenthesized arguments").with_span(meta))
+            }
+        }
+    }
+}
+
+impl FromMeta for DefaultValue {
+    fn from_word() -> darling::Result<Self> {
+        Ok(Self::Default)
+    }
+
+    fn from_meta(meta: &syn::Meta) -> darling::Result<Self> {
+        match meta {
+            syn::Meta::Path(_) => Ok(Self::Default),
+            syn::Meta::List(_) => parse_parenthesized(meta).map(Self::Expr),
+            syn::Meta::NameValue(name_value) => Ok(Self::Expr(name_value.value.clone())),
+        }
+    }
+}
+
+fn parse_parenthesized<T: Parse>(meta: &syn::Meta) -> darling::Result<T> {
     let syn::Meta::List(list) = meta else {
         return Err(darling::Error::custom("expected parenthesized arguments").with_span(meta));
     };
 
     list.parse_args::<T>()
         .map_err(|error| darling::Error::custom(error).with_span(list))
-}
-
-fn parse_optional_expr(meta: &syn::Meta) -> darling::Result<Option<Expr>> {
-    match meta {
-        syn::Meta::Path(_) => Ok(None),
-        syn::Meta::List(_) => parse_list::<Expr>(meta).map(Some),
-        syn::Meta::NameValue(name_value) => Ok(Some(name_value.value.clone())),
-    }
-}
-
-fn parse_optional_type(meta: &syn::Meta) -> darling::Result<Option<Type>> {
-    match meta {
-        syn::Meta::Path(_) => Ok(None),
-        syn::Meta::List(_) => parse_list::<Type>(meta).map(Some),
-        syn::Meta::NameValue(_) => {
-            Err(darling::Error::custom("expected parenthesized arguments").with_span(meta))
-        }
-    }
-}
-
-fn ensure_word(meta: &syn::Meta, name: &str) -> darling::Result<()> {
-    if matches!(meta, syn::Meta::Path(_)) {
-        Ok(())
-    } else {
-        Err(darling::Error::custom(format!("`{name}` does not accept arguments")).with_span(meta))
-    }
 }
 
 fn default_crate_path() -> Path {
@@ -221,132 +191,129 @@ impl ContainerAttrs {
 
 impl FieldAttrs {
     pub(crate) fn from_field(field: &Field, crate_path: &Path, ws_all: bool) -> syn::Result<Self> {
-        let attrs = <RawFieldAttrs as FromField>::from_field(field).map_err(syn::Error::from)?;
-        Self::resolve(field, crate_path, ws_all, attrs.directives.directives).map_err(Into::into)
+        let input = <FieldAttrsInput as FromField>::from_field(field).map_err(syn::Error::from)?;
+        Self::resolve(input, field, crate_path, ws_all).map_err(Into::into)
     }
 
     fn resolve(
+        input: FieldAttrsInput,
         field: &Field,
         crate_path: &Path,
         ws_all: bool,
-        directives: Vec<FieldDirective>,
     ) -> darling::Result<Self> {
-        let mut parser_ty: Option<Type> = None;
-        let mut mappers: Vec<FieldMapper> = Vec::new();
-        let mut default: Option<(Span, Option<Expr>)> = None;
+        let field_ty = &field.ty;
+        let mut parser_ty = input.mappers.parser_ty;
+        let mut mappers = input.mappers.steps;
 
-        for directive in directives {
-            let span = directive.span;
-            match directive.kind {
-                FieldDirectiveKind::From {
-                    parser_ty: from_parser_ty,
-                    mapper,
-                } => {
-                    ensure_no_parser(&parser_ty, span)?;
-                    parser_ty = Some(from_parser_ty);
-                    if let Some(mapper) = mapper {
-                        mappers.push(FieldMapper::Infallible(mapper));
-                    }
+        if input.ws.is_present() {
+            ensure_no_parser(&parser_ty, field)?;
+            parser_ty = Some(parse_quote!(#crate_path::combinators::ws::Ws<#field_ty>));
+            mappers.insert(
+                0,
+                FieldMapper::Infallible(parse_quote!(|__typeward_ws| {
+                    __typeward_ws.into_inner()
+                })),
+            );
+        }
+
+        if let Some(ignore) = input.ignore {
+            ensure_no_parser(&parser_ty, field)?;
+            match ignore {
+                MaybeParenthesized::Whole => {
+                    // The field type is the parser, including any `Ignore<T>` wrapper,
+                    // and its parsed value is already the field's value.
+                    parser_ty = Some(field_ty.clone());
                 }
-                FieldDirectiveKind::Ws => {
-                    ensure_no_parser(&parser_ty, span)?;
-                    let field_ty = &field.ty;
-                    parser_ty = Some(parse_quote!(#crate_path::combinators::ws::Ws<#field_ty>));
-                    mappers.push(FieldMapper::Infallible(parse_quote!(|__typeward_ws| {
-                        __typeward_ws.into_inner()
-                    })));
-                }
-                FieldDirectiveKind::Ignore { parser_ty: parser } => {
-                    ensure_no_parser(&parser_ty, span)?;
-                    if let Some(parser) = parser {
-                        parser_ty = Some(parser);
-                        mappers.push(FieldMapper::Infallible(parse_quote!(|_| ())));
-                    } else {
-                        // The field type is the parser, including any `Ignore<T>` wrapper,
-                        // and its parsed value is already the field's value.
-                        parser_ty = Some(field.ty.clone());
-                    }
-                }
-                FieldDirectiveKind::Punct { token_ty } => {
-                    ensure_no_parser(&parser_ty, span)?;
-                    if let Some(token_ty) = token_ty {
-                        parser_ty = Some(parse_quote!(#crate_path::combinators::ws::Ws<#token_ty>));
-                        mappers.push(FieldMapper::Infallible(parse_quote!(|_| ())));
-                    } else {
-                        // Wrap the field's token type in whitespace handling, then map the
-                        // parsed `Ws<T>` back to the field's inner token type `T`.
-                        let field_ty = &field.ty;
-                        parser_ty = Some(parse_quote!(#crate_path::combinators::ws::Ws<#field_ty>));
-                        mappers.push(FieldMapper::Infallible(parse_quote!(|__typeward_punct| {
-                            __typeward_punct.into_inner()
-                        })));
-                    }
-                }
-                FieldDirectiveKind::Separated0 { separator } => {
-                    ensure_no_parser(&parser_ty, span)?;
-                    let element = separated_element_type(&field.ty);
-                    parser_ty = Some(parse_quote!(
-                        #crate_path::combinators::Separated0<
-                            #element,
-                            #crate_path::combinators::ws::Ws<#separator>,
-                        >
-                    ));
-                    mappers.push(FieldMapper::Infallible(parse_quote!(|__typeward_items| {
-                        __typeward_items.into_items().into()
-                    })));
-                }
-                FieldDirectiveKind::Separated1 { separator } => {
-                    ensure_no_parser(&parser_ty, span)?;
-                    let element = separated_element_type(&field.ty);
-                    parser_ty = Some(parse_quote!(
-                        #crate_path::combinators::Separated<
-                            #element,
-                            #crate_path::combinators::ws::Ws<#separator>,
-                        >
-                    ));
-                    mappers.push(FieldMapper::Infallible(parse_quote!(|__typeward_items| {
-                        __typeward_items.into_items().into()
-                    })));
-                }
-                FieldDirectiveKind::Flag { marker } => {
-                    ensure_no_parser(&parser_ty, span)?;
-                    parser_ty = Some(parse_quote!(::core::option::Option<#marker>));
-                    mappers.push(FieldMapper::Infallible(parse_quote!(|__typeward_flag| {
-                        __typeward_flag.is_some().into()
-                    })));
-                }
-                FieldDirectiveKind::Default { value } => {
-                    if default.replace((span, value)).is_some() {
-                        return Err(
-                            darling::Error::custom("duplicate `default` argument").with_span(&span)
-                        );
-                    }
-                }
-                FieldDirectiveKind::Map { mapper } => {
-                    mappers.push(FieldMapper::Infallible(mapper));
-                }
-                FieldDirectiveKind::TryMap { mapper } => {
-                    mappers.push(FieldMapper::Fallible(mapper));
+                MaybeParenthesized::Value(parser) => {
+                    parser_ty = Some(parser);
+                    mappers.insert(0, FieldMapper::Infallible(parse_quote!(|_| ())));
                 }
             }
         }
 
+        if let Some(punct) = input.punct {
+            ensure_no_parser(&parser_ty, field)?;
+            match punct {
+                MaybeParenthesized::Whole => {
+                    // Wrap the field's token type in whitespace handling, then map the
+                    // parsed `Ws<T>` back to the field's inner token type `T`.
+                    parser_ty = Some(parse_quote!(#crate_path::combinators::ws::Ws<#field_ty>));
+                    mappers.insert(
+                        0,
+                        FieldMapper::Infallible(parse_quote!(
+                            |__typeward_punct| __typeward_punct.into_inner()
+                        )),
+                    );
+                }
+                MaybeParenthesized::Value(token_ty) => {
+                    parser_ty = Some(parse_quote!(#crate_path::combinators::ws::Ws<#token_ty>));
+                    mappers.insert(0, FieldMapper::Infallible(parse_quote!(|_| ())));
+                }
+            }
+        }
+
+        if let Some(Parenthesized(separator)) = input.separated0 {
+            ensure_no_parser(&parser_ty, field)?;
+            let element = separated_element_type(field_ty);
+            parser_ty = Some(parse_quote!(
+                #crate_path::combinators::Separated0<
+                    #element,
+                    #crate_path::combinators::ws::Ws<#separator>,
+                >
+            ));
+            mappers.insert(
+                0,
+                FieldMapper::Infallible(parse_quote!(|__typeward_items| __typeward_items
+                    .into_items()
+                    .into())),
+            );
+        }
+
+        if let Some(Parenthesized(separator)) = input.separated1 {
+            ensure_no_parser(&parser_ty, field)?;
+            let element = separated_element_type(field_ty);
+            parser_ty = Some(parse_quote!(
+                #crate_path::combinators::Separated<
+                    #element,
+                    #crate_path::combinators::ws::Ws<#separator>,
+                >
+            ));
+            mappers.insert(
+                0,
+                FieldMapper::Infallible(parse_quote!(|__typeward_items| __typeward_items
+                    .into_items()
+                    .into())),
+            );
+        }
+
+        if let Some(Parenthesized(marker)) = input.flag {
+            ensure_no_parser(&parser_ty, field)?;
+            parser_ty = Some(parse_quote!(::core::option::Option<#marker>));
+            mappers.insert(
+                0,
+                FieldMapper::Infallible(parse_quote!(|__typeward_flag| __typeward_flag
+                    .is_some()
+                    .into())),
+            );
+        }
+
         if ws_all && parser_ty.is_none() {
-            let field_ty = &field.ty;
             parser_ty = Some(parse_quote!(#crate_path::combinators::ws::Ws<#field_ty>));
             mappers.push(FieldMapper::Infallible(parse_quote!(|__typeward_ws| {
                 __typeward_ws.into_inner()
             })));
         }
 
-        if let Some((_, default_value)) = default {
-            let base = parser_ty.take().unwrap_or_else(|| field.ty.clone());
+        if let Some(default) = input.default {
+            let base = parser_ty.take().unwrap_or_else(|| field_ty.clone());
             parser_ty = Some(parse_quote!(::core::option::Option<#base>));
-            let mapper = match default_value {
-                Some(default_value) => parse_quote!(
+            let mapper = match default {
+                DefaultValue::Default => {
+                    parse_quote!(|__typeward_optional| __typeward_optional.unwrap_or_default())
+                }
+                DefaultValue::Expr(default_value) => parse_quote!(
                     |__typeward_optional| __typeward_optional.unwrap_or_else(|| #default_value)
                 ),
-                None => parse_quote!(|__typeward_optional| __typeward_optional.unwrap_or_default()),
             };
             mappers.insert(0, FieldMapper::Infallible(mapper));
         }
@@ -366,12 +333,12 @@ impl FieldAttrs {
     }
 }
 
-fn ensure_no_parser(parser_ty: &Option<Type>, span: Span) -> darling::Result<()> {
+fn ensure_no_parser(parser_ty: &Option<Type>, field: &Field) -> darling::Result<()> {
     if parser_ty.is_some() {
         Err(darling::Error::custom(
             "duplicate parser source; only one of `from`, `ws`, `ignore`, `punct`, `separated0`, `separated1`, or `flag` may be used",
         )
-        .with_span(&span))
+        .with_span(field))
     } else {
         Ok(())
     }
