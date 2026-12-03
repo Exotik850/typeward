@@ -25,7 +25,6 @@ pub trait Token: Default {
 ///     Amp, "&"
 /// );
 /// ```
-#[cfg(not(feature = "serde"))]
 #[macro_export]
 macro_rules! lit_token {
     (
@@ -33,23 +32,7 @@ macro_rules! lit_token {
       $name:ident, $value:literal
     ) => {
         #[derive(Default, Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-        $(#[$attr])*
-        pub struct $name;
-        impl $crate::token::Token for $name {
-            const VALUE: &'static str = $value;
-        }
-    };
-}
-
-#[cfg(feature = "serde")]
-#[macro_export]
-macro_rules! lit_token {
-    (
-      $(#[$attr:meta])*
-      $name:ident, $value:literal
-    ) => {
-        #[derive(Default, Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-        #[derive($crate::__private::Serialize, $crate::__private::Deserialize)]
+        #[cfg_attr(feature = "serde", derive($crate::__private::Serialize, $crate::__private::Deserialize))]
         $(#[$attr])*
         pub struct $name;
         impl $crate::token::Token for $name {
