@@ -15,6 +15,13 @@ extern crate self as typeward;
 #[cfg(feature = "macros")]
 pub use typeward_macros::Parse;
 
+/// Implementation details used by exported macros.
+#[cfg(feature = "serde")]
+#[doc(hidden)]
+pub mod __private {
+    pub use serde::{Deserialize, Serialize};
+}
+
 pub mod collections;
 pub mod combinators;
 pub mod error;
