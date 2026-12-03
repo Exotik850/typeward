@@ -236,6 +236,7 @@ where
 /// This was chosen instead of a blanket impl over `Box<T: Parse>`
 /// since downstream users may want to implement `Parse` for `Box<T>` directly for some types, and this allows them to do so without conflicting with the blanket impl.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Nested<T>(Box<T>);
 
 impl<'a, T, I> Parse<'a, I> for Nested<T>
