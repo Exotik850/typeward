@@ -5,6 +5,7 @@ use crate::{
 
 /// A wrapper parser that trims leading whitespace before parsing `T`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Copy)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Ws<T>(pub T);
 
 impl<T> Ws<T> {
@@ -42,6 +43,7 @@ impl<T: PartialEq<T>> PartialEq<T> for Ws<T> {
 
 /// A wrapper parser that trims whitespace on both sides of `T`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Copy)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Spaced<T>(pub T);
 
 impl<T> Spaced<T> {

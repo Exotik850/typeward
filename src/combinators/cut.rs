@@ -5,6 +5,7 @@ use crate::{error::ParseResult, parse::Parse};
 /// This is useful when a parser branch has consumed enough structure that
 /// falling back to other alternatives would be misleading or expensive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Cut<T>(pub T);
 
 /// Alias for [`Cut`], emphasizing grammar commit semantics.

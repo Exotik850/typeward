@@ -4,6 +4,7 @@ use crate::{combinators::separated::SeparatedExact, error::ParseResult, parse::P
 ///
 /// Inspired by [parsel's `LeftAssoc`](https://docs.rs/parsel/latest/parsel/ast/enum.LeftAssoc.html)
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum LeftAssoc<O, R> {
     /// A binary operation with a left-hand side, an operator, and a right-hand side.
     Binary {

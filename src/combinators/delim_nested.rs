@@ -12,6 +12,7 @@ use crate::{
 /// nested occurrences of the same delimiters. For example, it can parse `((42))` (with [`Parenthesized`]) as a parenthesized integer,
 /// or `[a[b]c]` as a bracketed string (with [`Bracketed`]), correctly handling the nesting structure.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct DelimNested<Left, Right, Inner> {
     pub left: Left,
     pub inner: Inner,

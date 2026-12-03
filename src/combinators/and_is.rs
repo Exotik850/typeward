@@ -5,8 +5,17 @@ use crate::{
 
 /// A combinator that parses a value of type `A` and then validates it with a parser of type `B`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "A: serde::Serialize",
+        deserialize = "A: serde::Deserialize<'de>"
+    ))
+)]
 pub struct AndIs<A, B> {
     value: A,
+    #[cfg_attr(feature = "serde", serde(skip))]
     _marker: std::marker::PhantomData<B>,
 }
 

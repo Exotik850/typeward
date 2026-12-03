@@ -49,6 +49,8 @@ where
 ///
 /// Fails if `T` fails with a fatal error, but otherwise succeeds even if `T` never matches at all.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Copy)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(bound(serialize = "", deserialize = "")))]
 pub struct IgnoreMany<T>(PhantomData<T>);
 
 impl<T> IgnoreMany<T> {
@@ -83,6 +85,8 @@ where
 
 /// A parser that repeatedly matches `T` and ignores all outputs, but requires at least one match
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Copy)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(bound(serialize = "", deserialize = "")))]
 pub struct IgnoreMany1<T>(PhantomData<T>);
 
 impl<T> IgnoreMany1<T> {
@@ -114,9 +118,12 @@ where
 
 /// Counts successful matches of `T` without retaining their values.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Copy)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(bound(serialize = "", deserialize = "")))]
 pub struct Count<T> {
     /// Number of successful matches.
     pub count: usize,
+    #[cfg_attr(feature = "serde", serde(skip))]
     _marker: PhantomData<T>,
 }
 

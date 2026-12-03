@@ -5,6 +5,7 @@ use crate::{
 
 /// Tries `A` and then `B`, retaining the output from the branch that succeeds.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Or<A, B> {
     /// The first parser succeeded.
     Left(A),
