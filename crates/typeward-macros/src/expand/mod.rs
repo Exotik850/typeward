@@ -86,6 +86,7 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
     let impl_generics = &impl_header.impl_generics;
     let ty_generics = &impl_header.ty_generics;
     let where_clause = &impl_header.where_clause;
+    let (unpack_impl_generics, _, unpack_where_clause) = input.generics.split_for_impl();
     let lifetime = &parse_generics.lifetime;
     let input_ident = &parse_generics.input_ident;
     let crate_path = &attrs.crate_path;
@@ -110,6 +111,8 @@ fn expand_parse_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
                 #inner
             }
         }
+
+        impl #unpack_impl_generics #crate_path::parse::Unpackable for #name #ty_generics #unpack_where_clause {}
     })
 }
 

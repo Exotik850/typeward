@@ -22,6 +22,7 @@ pub(crate) struct ContainerAttrs {
 pub(crate) struct FieldAttrs {
     pub(crate) parser_ty: Option<Type>,
     pub(crate) mappers: Vec<FieldMapper>,
+    pub(crate) unpack: bool,
 }
 
 #[derive(Clone)]
@@ -156,8 +157,9 @@ impl FieldDirective {
         match self {
             Self::From(FromArgs { parser_ty, mapper }) => {
                 plan.set_parser(parser_ty)?;
-                if let Some(mapper) = mapper {
-                    plan.infallible(mapper);
+                match mapper {
+                    Some(mapper) => plan.infallible(mapper),
+                    None => plan.unpack_from = true,
                 }
             }
             Self::Ws => plan.whitespace_field()?,
@@ -202,6 +204,7 @@ struct FieldPlanBuilder<'a> {
     parser_ty: Option<Type>,
     mappers: Vec<FieldMapper>,
     default: Option<DefaultValue>,
+    unpack_from: bool,
 }
 
 impl<'a> FieldPlanBuilder<'a> {
@@ -212,6 +215,7 @@ impl<'a> FieldPlanBuilder<'a> {
             parser_ty: None,
             mappers: Vec::new(),
             default: None,
+            unpack_from: false,
         }
     }
 
@@ -305,6 +309,7 @@ impl<'a> FieldPlanBuilder<'a> {
 
         Ok(FieldAttrs {
             parser_ty: self.parser_ty,
+            unpack: self.unpack_from && self.mappers.is_empty(),
             mappers: self.mappers,
         })
     }

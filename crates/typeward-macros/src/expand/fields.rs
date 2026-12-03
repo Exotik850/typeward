@@ -15,7 +15,9 @@ pub(crate) enum FieldShape {
 #[derive(Clone)]
 pub(crate) struct FieldPlan {
     pub(crate) parser_ty: Type,
+    pub(crate) field_ty: Type,
     pub(crate) mappers: Vec<FieldMapper>,
+    pub(crate) unpack: bool,
 }
 
 pub(crate) struct ParsedFields {
@@ -150,10 +152,8 @@ pub(crate) fn build_binding_transform_tokens(
         1 => {
             let parsed_binding = format_ident!("{parsed_binding_prefix}_0");
             let binding = &bindings[0];
-            let parser_ty = &field_plans[0].parser_ty;
-            let mappers = &field_plans[0].mappers;
-            let map_stmt =
-                map_parsed_value(binding, &parsed_binding, parser_ty, mappers, crate_path);
+            let plan = &field_plans[0];
+            let map_stmt = map_parsed_value(binding, &parsed_binding, plan, crate_path);
 
             quote! {
                 let #parsed_binding = #parsed_value;
@@ -167,13 +167,7 @@ pub(crate) fn build_binding_transform_tokens(
 
             let mapping_stmts = bindings.iter().zip(&parsed_bindings).zip(field_plans).map(
                 |((binding, parsed_binding), plan)| {
-                    map_parsed_value(
-                        binding,
-                        parsed_binding,
-                        &plan.parser_ty,
-                        &plan.mappers,
-                        crate_path,
-                    )
+                    map_parsed_value(binding, parsed_binding, plan, crate_path)
                 },
             );
 
@@ -191,13 +185,22 @@ pub(crate) fn build_binding_transform_tokens(
 fn map_parsed_value(
     binding: &Ident,
     parsed_binding: &Ident,
-    _parser_ty: &Type,
-    mappers: &[FieldMapper],
+    plan: &FieldPlan,
     crate_path: &Path,
 ) -> TokenStream {
+    let mappers = &plan.mappers;
+
     if mappers.is_empty() {
-        quote! {
-            let #binding = #parsed_binding;
+        if plan.unpack {
+            let field_ty = &plan.field_ty;
+            quote! {
+                let #binding: #field_ty =
+                    #crate_path::parse::Unpack::unpack(#parsed_binding);
+            }
+        } else {
+            quote! {
+                let #binding = #parsed_binding;
+            }
         }
     } else {
         let mapper_steps = mappers.iter().enumerate().map(|(index, mapper)| {
@@ -305,6 +308,8 @@ fn field_plan(field: &Field, crate_path: &Path, ws_all: bool) -> syn::Result<Fie
     let attrs = FieldAttrs::from_field(field, crate_path, ws_all)?;
     Ok(FieldPlan {
         parser_ty: attrs.parser_ty_or(&field.ty),
+        field_ty: field.ty.clone(),
         mappers: attrs.mappers(),
+        unpack: attrs.unpack,
     })
 }
