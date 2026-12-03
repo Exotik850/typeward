@@ -217,6 +217,44 @@ where
     }
 }
 
+impl<T> Nested<T> {
+    /// Wraps a value in a nested parser result.
+    #[must_use]
+    pub fn new(value: T) -> Self {
+        Self(Box::new(value))
+    }
+
+    /// Returns the wrapped value.
+    #[must_use]
+    pub fn into_inner(self) -> T {
+        *self.0
+    }
+
+    /// Returns a reference to the wrapped value.
+    #[must_use]
+    pub fn as_inner(&self) -> &T {
+        &self.0
+    }
+
+    /// Returns a mutable reference to the wrapped value.
+    #[must_use]
+    pub fn as_inner_mut(&mut self) -> &mut T {
+        &mut self.0
+    }
+
+    /// Consumes the wrapper and returns the boxed value.
+    #[must_use]
+    pub fn into_boxed(self) -> Box<T> {
+        self.0
+    }
+}
+
+impl<T> From<T> for Nested<T> {
+    fn from(value: T) -> Self {
+        Self::new(value)
+    }
+}
+
 impl<T> std::ops::Deref for Nested<T> {
     type Target = T;
 
