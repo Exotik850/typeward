@@ -32,7 +32,7 @@ macro_rules! lit_token {
       $(#[$attr:meta])*
       $name:ident, $value:literal
     ) => {
-        #[derive(Default, Copy, Clone, Debug, PartialEq, Eq, Hash)]
+        #[derive(Default, Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
         $(#[$attr])*
         pub struct $name;
         impl $crate::token::Token for $name {
@@ -48,7 +48,7 @@ macro_rules! lit_token {
       $(#[$attr:meta])*
       $name:ident, $value:literal
     ) => {
-        #[derive(Default, Copy, Clone, Debug, PartialEq, Eq, Hash)]
+        #[derive(Default, Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
         #[derive($crate::__private::Serialize, $crate::__private::Deserialize)]
         $(#[$attr])*
         pub struct $name;
