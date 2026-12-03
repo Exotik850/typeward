@@ -1,8 +1,8 @@
 use std::fmt::Write;
 use std::io::Cursor;
-
+use std::hint::black_box;
 use criterion::{
-    BatchSize, BenchmarkId, Criterion, Throughput, black_box, criterion_group, criterion_main,
+    BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main,
 };
 use typeward::prelude::*;
 
