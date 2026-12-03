@@ -266,6 +266,27 @@ where
     }
 }
 
+macro_rules! impl_unpack_separated {
+    ($($ty:ident),+ $(,)?) => {
+        $(
+            impl<T, S, U> crate::parse::Unpack<Vec<U>> for $ty<T, S>
+            where
+                T: crate::parse::Unpack<U>,
+            {
+                #[inline]
+                fn unpack(self) -> Vec<U> {
+                    self.into_items()
+                        .into_iter()
+                        .map(|item| crate::parse::Unpack::unpack(item))
+                        .collect()
+                }
+            }
+        )+
+    };
+}
+
+impl_unpack_separated!(Separated, Separated0, SeparatedExact, SeparatedExact0);
+
 #[cfg(test)]
 mod tests {
     use crate::{parse::Parse, primitives::filtered::AlphaString};

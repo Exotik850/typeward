@@ -97,6 +97,26 @@ impl<S, E, I> Delimited<S, E, I> {
     }
 }
 
+impl<S, E, I, U> crate::parse::Unpack<U> for Delimited<S, E, I>
+where
+    I: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> U {
+        crate::parse::Unpack::unpack(self.into_inner())
+    }
+}
+
+impl<S, E, I, U> crate::parse::Unpack<U> for DelimitedExact<S, E, I>
+where
+    I: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> U {
+        crate::parse::Unpack::unpack(self.into_inner())
+    }
+}
+
 impl<'a, In, S, E, I> Parse<'a, In> for Delimited<S, E, I>
 where
     In: crate::input::Input<'a>,

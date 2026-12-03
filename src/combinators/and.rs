@@ -44,6 +44,38 @@ impl<A, B, C> And<A, And<B, C>> {
     }
 }
 
+impl<A, B, TA, TB> crate::parse::Unpack<(TA, TB)> for And<A, B>
+where
+    A: crate::parse::Unpack<TA>,
+    B: crate::parse::Unpack<TB>,
+{
+    #[inline]
+    fn unpack(self) -> (TA, TB) {
+        let (left, right) = self.into_parts();
+        (
+            crate::parse::Unpack::unpack(left),
+            crate::parse::Unpack::unpack(right),
+        )
+    }
+}
+
+impl<A, B, C, TA, TB, TC> crate::parse::Unpack<(TA, TB, TC)> for And<A, And<B, C>>
+where
+    A: crate::parse::Unpack<TA>,
+    B: crate::parse::Unpack<TB>,
+    C: crate::parse::Unpack<TC>,
+{
+    #[inline]
+    fn unpack(self) -> (TA, TB, TC) {
+        let (a, b, c) = self.flatten();
+        (
+            crate::parse::Unpack::unpack(a),
+            crate::parse::Unpack::unpack(b),
+            crate::parse::Unpack::unpack(c),
+        )
+    }
+}
+
 impl<'a, I, A, B> Parse<'a, I> for And<A, B>
 where
     I: crate::input::Input<'a>,

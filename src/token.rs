@@ -38,6 +38,7 @@ macro_rules! lit_token {
         impl $crate::token::Token for $name {
             const VALUE: &'static str = $value;
         }
+        impl $crate::parse::Unpackable for $name {}
     };
 }
 

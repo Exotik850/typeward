@@ -170,6 +170,16 @@ where
     }
 }
 
+impl<Left, Right, Inner, U> crate::parse::Unpack<U> for DelimNested<Left, Right, Inner>
+where
+    Inner: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> U {
+        crate::parse::Unpack::unpack(self.into_inner())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::{
