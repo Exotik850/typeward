@@ -599,7 +599,7 @@ dependencies = [
 
 [[package]]
 name = "typeward"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "array-util",
  "criterion",
@@ -611,7 +611,7 @@ dependencies = [
 
 [[package]]
 name = "typeward-macros"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "proc-macro2",
  "quote",
