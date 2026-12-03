@@ -78,7 +78,7 @@ where
 }
 
 /// A macro to create an `AndIs` parser with a value type and one or more validator types.
-/// 
+///
 /// Example:
 /// ```rs
 /// let parser = and_is!(String, AlphaNumStr);

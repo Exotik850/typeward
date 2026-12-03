@@ -192,7 +192,7 @@ fn expected_tokens(error: &ParseError) -> Option<(Vec<&'static str>, &str)> {
 }
 
 /// A macro to create an `Or` parser with two or more types.
-/// 
+///
 /// Example:
 /// ```rs
 /// let parser = or!(i64, AlphaString);
@@ -209,7 +209,7 @@ macro_rules! or {
 }
 
 /// A macro to match on an `Or` parser result with two or more patterns.
-/// 
+///
 /// Example:
 /// ```rs
 /// let result = or!(i64, AlphaString, IdentifierString)::Left(42);
