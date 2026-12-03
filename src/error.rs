@@ -38,6 +38,7 @@ pub type ParseResult<T> = Result<T, ParseError>;
 ///
 /// Spans are represented as half-open byte ranges `[start, end)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SourceSpan {
     pub start: usize,
     pub end: usize,
@@ -147,6 +148,7 @@ impl fmt::Display for SourceSpan {
 ///   combinators. Use [`Self::fatal`] / [`Self::into_fatal`] to produce them
 ///   and [`Self::is_fatal`] to inspect them.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub enum ParseError {
     /// The parser expected a specific token but found something else.
     ///
@@ -183,6 +185,77 @@ pub enum ParseError {
         span: SourceSpan,
         source: Box<ParseError>,
     },
+}
+
+/// Wire representation used to deserialize [`ParseError`].
+///
+/// The original variants store `&'static str` expected tokens, which cannot be
+/// deserialized from a transient input. Deserialize into owned strings first,
+/// then intern them into `'static` strings when converting back.
+#[cfg(feature = "serde")]
+#[derive(serde::Deserialize)]
+enum ParseErrorRepr {
+    UnexpectedToken {
+        expected: String,
+        found: String,
+    },
+    ExpectedOneOf {
+        expected: Vec<String>,
+        found: String,
+    },
+    UnexpectedEOF,
+    Custom(Cow<'static, str>),
+    Fatal(Box<ParseErrorRepr>),
+    Context {
+        context: Cow<'static, str>,
+        source: Box<ParseErrorRepr>,
+    },
+    WithSpan {
+        span: SourceSpan,
+        source: Box<ParseErrorRepr>,
+    },
+}
+
+#[cfg(feature = "serde")]
+fn intern_expected_token(token: String) -> &'static str {
+    Box::leak(token.into_boxed_str())
+}
+
+#[cfg(feature = "serde")]
+impl From<ParseErrorRepr> for ParseError {
+    fn from(error: ParseErrorRepr) -> Self {
+        match error {
+            ParseErrorRepr::UnexpectedToken { expected, found } => ParseError::UnexpectedToken {
+                expected: intern_expected_token(expected),
+                found,
+            },
+            ParseErrorRepr::ExpectedOneOf { expected, found } => ParseError::ExpectedOneOf {
+                expected: expected.into_iter().map(intern_expected_token).collect(),
+                found,
+            },
+            ParseErrorRepr::UnexpectedEOF => ParseError::UnexpectedEOF,
+            ParseErrorRepr::Custom(message) => ParseError::Custom(message),
+            ParseErrorRepr::Fatal(source) => ParseError::Fatal(Box::new((*source).into())),
+            ParseErrorRepr::Context { context, source } => ParseError::Context {
+                context,
+                source: Box::new((*source).into()),
+            },
+            ParseErrorRepr::WithSpan { span, source } => ParseError::WithSpan {
+                span,
+                source: Box::new((*source).into()),
+            },
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for ParseError {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        <ParseErrorRepr as serde::Deserialize>::deserialize(deserializer).map(ParseError::from)
+    }
 }
 
 impl fmt::Display for ParseError {
