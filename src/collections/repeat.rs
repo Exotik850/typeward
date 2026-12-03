@@ -74,7 +74,7 @@ where
     }
 }
 
-/// Parses `T` at least `N` times and at most `N` times.
+/// Parses `T` and at most `N` times.
 pub type MaxN<T, const N: usize> = Repeat<T, 0, N>;
 /// Parses `T` at least `N` times, without an upper bound.
 pub type MinN<T, const N: usize> = Repeat<T, N, { usize::MAX }>;
