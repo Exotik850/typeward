@@ -111,7 +111,7 @@ enum Shape {
 struct Wrapper<T>(T);
 ```
 
-Field-level attributes like `#[parse(ws)]` and `#[parse(from(ParserType, mapper))]` customize how each field is parsed.
+Field-level attributes like `#[parse(ws)]` and `#[parse(from(ParserType, mapper))]` customize how each field is parsed. Optional fields can use `#[parse(default)]` to fall back to `Default::default()`, or `#[parse(default = expr)]` to supply a custom fallback.
 Recursive parser shapes are rejected by default; add `#[parse(recursive)]` on the container to opt in when your grammar is structured to consume input at each recursive step.
 
 ## Core Modules

@@ -69,7 +69,9 @@ enum FieldDirectiveKind {
     Flag {
         marker: Type,
     },
-    Default,
+    Default {
+        value: Option<Expr>,
+    },
     Map {
         mapper: Expr,
     },
@@ -151,8 +153,9 @@ fn parse_directive(item: &NestedMeta) -> darling::Result<FieldDirective> {
             marker: parse_list::<Type>(meta)?,
         }
     } else if path.is_ident("default") {
-        ensure_word(meta, "default")?;
-        FieldDirectiveKind::Default
+        FieldDirectiveKind::Default {
+            value: parse_optional_expr(meta)?,
+        }
     } else if path.is_ident("map") {
         FieldDirectiveKind::Map {
             mapper: parse_list::<Expr>(meta)?,
@@ -178,6 +181,14 @@ fn parse_list<T: Parse>(meta: &syn::Meta) -> darling::Result<T> {
 
     list.parse_args::<T>()
         .map_err(|error| darling::Error::custom(error).with_span(list))
+}
+
+fn parse_optional_expr(meta: &syn::Meta) -> darling::Result<Option<Expr>> {
+    match meta {
+        syn::Meta::Path(_) => Ok(None),
+        syn::Meta::List(_) => parse_list::<Expr>(meta).map(Some),
+        syn::Meta::NameValue(name_value) => Ok(Some(name_value.value.clone())),
+    }
 }
 
 fn parse_optional_type(meta: &syn::Meta) -> darling::Result<Option<Type>> {
@@ -222,7 +233,7 @@ impl FieldAttrs {
     ) -> darling::Result<Self> {
         let mut parser_ty: Option<Type> = None;
         let mut mappers: Vec<FieldMapper> = Vec::new();
-        let mut default_span: Option<Span> = None;
+        let mut default: Option<(Span, Option<Expr>)> = None;
 
         for directive in directives {
             let span = directive.span;
@@ -304,8 +315,8 @@ impl FieldAttrs {
                         __typeward_flag.is_some().into()
                     })));
                 }
-                FieldDirectiveKind::Default => {
-                    if default_span.replace(span).is_some() {
+                FieldDirectiveKind::Default { value } => {
+                    if default.replace((span, value)).is_some() {
                         return Err(
                             darling::Error::custom("duplicate `default` argument").with_span(&span)
                         );
@@ -328,15 +339,16 @@ impl FieldAttrs {
             })));
         }
 
-        if default_span.is_some() {
+        if let Some((_, default_value)) = default {
             let base = parser_ty.take().unwrap_or_else(|| field.ty.clone());
             parser_ty = Some(parse_quote!(::core::option::Option<#base>));
-            mappers.insert(
-                0,
-                FieldMapper::Infallible(parse_quote!(
-                    |__typeward_optional| __typeward_optional.unwrap_or_default()
-                )),
-            );
+            let mapper = match default_value {
+                Some(default_value) => parse_quote!(
+                    |__typeward_optional| __typeward_optional.unwrap_or_else(|| #default_value)
+                ),
+                None => parse_quote!(|__typeward_optional| __typeward_optional.unwrap_or_default()),
+            };
+            mappers.insert(0, FieldMapper::Infallible(mapper));
         }
 
         Ok(Self { parser_ty, mappers })
