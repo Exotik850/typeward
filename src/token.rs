@@ -28,7 +28,7 @@ macro_rules! lit_token {
 }
 
 /// Defines many tokens at once using a concise syntax.
-/// 
+///
 /// Example:
 /// ```rs
 /// define_tokens! {

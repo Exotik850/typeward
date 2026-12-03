@@ -3,6 +3,7 @@ use syn::{DeriveInput, Expr, Field, Path, Type, parse_quote};
 pub(crate) struct ContainerAttrs {
     pub(crate) crate_path: Path,
     pub(crate) recursive: bool,
+    pub(crate) spanned: bool,
 }
 
 pub(crate) struct FieldAttrs {
@@ -20,6 +21,7 @@ impl ContainerAttrs {
     pub(crate) fn from_input(input: &DeriveInput) -> syn::Result<Self> {
         let mut crate_path: Option<Path> = None;
         let mut recursive = false;
+        let mut spanned = false;
 
         for attr in &input.attrs {
             if !attr.path().is_ident("parse") {
@@ -46,9 +48,20 @@ impl ContainerAttrs {
 
                     recursive = true;
                     Ok(())
+                } else if meta.path.is_ident("spanned") {
+                    if spanned {
+                        return Err(meta.error("duplicate `spanned` argument"));
+                    }
+
+                    if !meta.input.is_empty() {
+                        return Err(meta.error("`spanned` does not accept arguments"));
+                    }
+
+                    spanned = true;
+                    Ok(())
                 } else {
                     Err(meta.error(
-                        "unsupported parse attribute; expected `crate = path` or `recursive`",
+                        "unsupported parse attribute; expected `crate = path`, `recursive`, or `spanned`",
                     ))
                 }
             })?;
@@ -57,6 +70,7 @@ impl ContainerAttrs {
         Ok(Self {
             crate_path: crate_path.unwrap_or_else(|| parse_quote!(::typeward)),
             recursive,
+            spanned,
         })
     }
 }
