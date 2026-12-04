@@ -95,7 +95,7 @@ fn collections_primitives_and_inputs_roundtrip() {
     roundtrip(&serde_json::from_str::<Rest<String>>(r#"{"value":"abc"}"#).unwrap());
     roundtrip(&Kw::<Comma>::parse(",").unwrap().0);
     roundtrip(&AlphaString::parse("abc").unwrap().0);
-    roundtrip(&Positive(5_i32));
+    roundtrip(&Positive::<i32>::parse("42").unwrap().0);
     roundtrip(&ReadInputBuf::from(vec![1_u8, 2, 3]));
     roundtrip(&Eof);
     roundtrip(&Fail);

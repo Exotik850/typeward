@@ -75,6 +75,19 @@ where
     }
 }
 
+impl<T, U, const MIN: usize, const MAX: usize> crate::parse::Unpack<Vec<U>> for Repeat<T, MIN, MAX>
+where
+    T: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> Vec<U> {
+        self.items
+            .into_iter()
+            .map(crate::parse::Unpack::unpack)
+            .collect()
+    }
+}
+
 /// Parses `T` and at most `N` times.
 pub type MaxN<T, const N: usize> = Repeat<T, 0, N>;
 /// Parses `T` at least `N` times, without an upper bound.
@@ -164,6 +177,19 @@ where
     }
 }
 
+impl<T, U> crate::parse::Unpack<Vec<U>> for RepeatUntil<T, U>
+where
+    T: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> Vec<U> {
+        self.items
+            .into_iter()
+            .map(crate::parse::Unpack::unpack)
+            .collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,6 +224,16 @@ mod tests {
         let input = "abc123def456ghi";
         let (result, rest) = RepeatUntil::<AlphaString, DigitStr<'_>>::parse(input).unwrap();
         assert_eq!(result.into_items(), vec!["abc"]);
+        assert_eq!(rest, "123def456ghi");
+    }
+
+    #[test]
+    fn test_repeat_unpack() {
+        use crate::parse::Unpack;
+        let input = "abc123def456ghi";
+        let (result, rest) = Repeat::<AlphaString, 1, 3>::parse(input).unwrap();
+        let unpacked: Vec<String> = result.unpack();
+        assert_eq!(unpacked, vec!["abc"]);
         assert_eq!(rest, "123def456ghi");
     }
 }

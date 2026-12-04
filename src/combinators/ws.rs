@@ -82,6 +82,26 @@ impl<T: PartialEq<T>> PartialEq<T> for Spaced<T> {
 
 pub type PaddedWs<T> = Spaced<T>;
 
+impl<T, U> crate::parse::Unpack<U> for Ws<T>
+where
+    T: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> U {
+        crate::parse::Unpack::unpack(self.into_inner())
+    }
+}
+
+impl<T, U> crate::parse::Unpack<U> for Spaced<T>
+where
+    T: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> U {
+        crate::parse::Unpack::unpack(self.into_inner())
+    }
+}
+
 impl<'a, I, T> Parse<'a, I> for Ws<T>
 where
     I: crate::input::Input<'a>,

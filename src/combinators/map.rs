@@ -80,6 +80,16 @@ where
     }
 }
 
+impl<T, U, F, S> crate::parse::Unpack<S> for Map<T, U, F>
+where
+    U: crate::parse::Unpack<S>,
+{
+    #[inline]
+    fn unpack(self) -> S {
+        self.value.unpack()
+    }
+}
+
 /// A parser that applies a fallible mapping function `F` to the output of `T` to get `U`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -166,6 +176,16 @@ where
                 "TryMap failed: {e:?}"
             ))),
         }
+    }
+}
+
+impl<T, U, F, S> crate::parse::Unpack<S> for TryMap<T, U, F>
+where
+    U: crate::parse::Unpack<S>,
+{
+    #[inline]
+    fn unpack(self) -> S {
+        self.value.unpack()
     }
 }
 

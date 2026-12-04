@@ -20,8 +20,7 @@ pub type Terminated<T, S> = And<T, Ignore<S>>;
 /// A parser that matches `A` followed by `B` followed by `C`, but only retains the output of `B`.
 pub type Between<S, T, E> = And<Ignore<S>, And<T, Ignore<E>>>;
 /// A parser that matches `T` surrounded by optional whitespace, retaining only the output of `T`.
-pub type Trim<T> =
-    Between<Ignore<Option<WhitespaceStr<'static>>>, T, Ignore<Option<WhitespaceStr<'static>>>>;
+pub type Trim<T> = Between<Option<WhitespaceStr<'static>>, T, Option<WhitespaceStr<'static>>>;
 
 impl<T> Trim<T> {
     /// Returns the retained inner value.
@@ -83,6 +82,13 @@ where
     }
 }
 
+impl<T> crate::parse::Unpackable for IgnoreMany<T> {}
+
+impl<T> crate::parse::Unpack<()> for IgnoreMany<T> {
+    #[inline]
+    fn unpack(self) {}
+}
+
 /// A parser that repeatedly matches `T` and ignores all outputs, but requires at least one match
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Copy)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -114,6 +120,13 @@ where
         }
         Ok((Self::new(), input))
     }
+}
+
+impl<T> crate::parse::Unpackable for IgnoreMany1<T> {}
+
+impl<T> crate::parse::Unpack<()> for IgnoreMany1<T> {
+    #[inline]
+    fn unpack(self) {}
 }
 
 /// Counts successful matches of `T` without retaining their values.
@@ -157,6 +170,15 @@ where
     }
 }
 
+impl<T> crate::parse::Unpackable for Count<T> {}
+
+impl<T> crate::parse::Unpack<usize> for Count<T> {
+    #[inline]
+    fn unpack(self) -> usize {
+        self.count
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::marker::PhantomData;
@@ -197,5 +219,37 @@ mod tests {
         let result = Trim::<Alpha>::parse(input).unwrap();
         assert_eq!(result.0.value(), &"abc");
         assert_eq!(result.1, "");
+    }
+
+    #[test]
+    fn test_trim_unpack_ignores_whitespace() {
+        let (trimmed, rest) = Trim::<Alpha>::parse("  abc  ").unwrap();
+        let ((), (value, ())): ((), (String, ())) = trimmed.unpack();
+        assert_eq!(value, "abc");
+        assert_eq!(rest, "");
+    }
+
+    #[test]
+    fn test_ignore_many_unpacks_to_unit() {
+        let (ignored, rest) = IgnoreMany::<aChar>::parse("aaab").unwrap();
+        let value: () = ignored.unpack();
+        assert_eq!(value, ());
+        assert_eq!(rest, "b");
+    }
+
+    #[test]
+    fn test_ignore_many1_unpacks_to_unit() {
+        let (ignored, rest) = IgnoreMany1::<aChar>::parse("aaab").unwrap();
+        let value: () = ignored.unpack();
+        assert_eq!(value, ());
+        assert_eq!(rest, "b");
+    }
+
+    #[test]
+    fn test_count_unpacks_to_usize() {
+        let (count, rest) = Count::<aChar>::parse("aaab").unwrap();
+        let value: usize = count.unpack();
+        assert_eq!(value, 3);
+        assert_eq!(rest, "b");
     }
 }

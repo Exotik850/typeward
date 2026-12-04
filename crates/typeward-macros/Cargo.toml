@@ -1,6 +1,6 @@
 [package]
 name = "typeward-macros"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 license = "MIT"
 description = "Procedural macros for the Typeward parser combinator library."
@@ -17,5 +17,5 @@ quote = { version = "1.0", default-features = false }
 syn = { version = "3.0", features = ["full", "visit"] }
 
 [dev-dependencies]
-typeward = { path = "../..", version = "0.4", default-features = false }
+typeward = { path = "../..", version = "0.5", default-features = false }
 trybuild = "1.0"

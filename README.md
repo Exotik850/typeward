@@ -113,6 +113,9 @@ struct Wrapper<T>(T);
 ```
 
 Field-level attributes like `#[parse(ws)]` and `#[parse(from(ParserType, mapper))]` customize how each field is parsed. Attributes that accept a value support both `name(value)` and `name = value` forms, such as `#[parse(map = |value| value + 1)]` or `#[parse(from = Ws::<String>)]`. Optional fields can use `#[parse(default)]` to fall back to `Default::default()`, or `#[parse(default = expr)]` to supply a custom fallback.
+
+When `#[parse(from(ParserType))]` has no explicit mapper, the parser output is recursively unpacked into the field type with [`parse::Unpack`]. Transparent wrappers such as `Ws`, `DelimitedExact`, `DelimNested`, `Separated`, and `And` are removed automatically, so a field can be declared as `Vec<T>` even when its parser produces `Ws<BracketedList<...>>`. Unpacking also recurses through `Vec`, `Option`, tuples, and collection wrappers, while `Span` and `Nested` keep their wrapper. See the [`parse::Unpack`] documentation for the full rules. Omit `from` when the field type is already the parser type, and pass an explicit mapper when you need a custom conversion.
+
 Recursive parser shapes are rejected by default; add `#[parse(recursive)]` on the container to opt in when your grammar is structured to consume input at each recursive step.
 
 ## Core Modules
@@ -134,7 +137,6 @@ The crate provides helper macros for composing parsers ergonomically:
 - `and_is!(A, B, C)`: compose a parser that checks all parsers on the same input 
 - `or!(A, B, C)`: try parsers in sequence, returning the first match
 - `or_match!(val, arm => expr, ...)`: destructure `Or` results into values
-- `unpack_and!(val, (A, B, C))`: destructure `And` tuple results
 
 ## Example
 

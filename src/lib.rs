@@ -49,12 +49,16 @@ pub mod prelude {
     };
     pub use crate::literals::*;
     pub use crate::parse::{
-        Parse, ParseExt, ParseOffsetContext, ParseOffsetInput, parse_complete,
+        Parse, ParseExt, ParseOffsetContext, ParseOffsetInput, Unpack, Unpackable, parse_complete,
         parse_complete_input, parse_complete_input_spanned, parse_complete_spanned,
     };
     pub use crate::primitives::prelude::*;
     pub use crate::token::Token;
-    pub use crate::{and, and_is, new_and, or, or_match, unpack_and};
+    pub use crate::{and, and_is, new_and, or, or_match};
+
+    #[allow(deprecated)]
+    pub use crate::unpack_and;
+
     #[cfg(feature = "macros")]
     pub use typeward_macros::Parse;
 }

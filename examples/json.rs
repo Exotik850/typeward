@@ -3,8 +3,8 @@ use typeward::prelude::*;
 
 type JsonString = DelimitedExact<Ws<DoubleQuote>, DoubleQuote, TakeTillToken<DoubleQuote>>;
 type JsonMember = and!(JsonString, Ws<Colon>, JsonValue);
-type JsonArray = Delimited<Ws<LBracket>, Ws<RBracket>, Separated0<JsonValue, Ws<Comma>>>;
-type JsonObject = Delimited<Ws<LBrace>, Ws<RBrace>, Separated0<JsonMember, Ws<Comma>>>;
+type JsonArray = Ws<BracketedList<JsonValue, Ws<Comma>>>;
+type JsonObject = Ws<BracedList<JsonMember, Ws<Comma>>>;
 
 #[derive(Debug, Clone, PartialEq, Parse)]
 #[parse(recursive)]
@@ -12,18 +12,18 @@ pub enum JsonValue {
     Null(Ws<Null>),
     Bool(Ws<bool>),
     Number(Ws<f64>),
-    String(JsonString),
-    Array(#[parse(from(JsonArray, |a| a.inner.into_items()))] Vec<JsonValue>),
+    String(#[parse(from(JsonString))] String),
+    Array(#[parse(from(JsonArray))] Vec<JsonValue>),
     Object(#[parse(from(JsonObject, object_to_map))] BTreeMap<String, JsonValue>),
 }
 
 fn object_to_map(object: JsonObject) -> BTreeMap<String, JsonValue> {
-    let mut map = BTreeMap::new();
-    for member in object.inner.into_items() {
-        let (key, _colon, value) = unpack_and!(member, (JsonString, Ws<Colon>, JsonValue));
-        map.insert(key.inner.into_inner(), value);
-    }
-    map
+    let members: Vec<(String, Colon, JsonValue)> = object.unpack();
+
+    members
+        .into_iter()
+        .map(|(key, _colon, value)| (key, value))
+        .collect()
 }
 
 impl JsonValue {
@@ -46,7 +46,7 @@ impl JsonValue {
     #[must_use]
     pub fn as_str(&self) -> Option<&str> {
         match self {
-            Self::String(value) => Some(value.inner()),
+            Self::String(value) => Some(value),
             _ => None,
         }
     }

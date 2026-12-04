@@ -148,6 +148,20 @@ where
     }
 }
 
+impl<A, B, TA, TB> crate::parse::Unpack<Or<TA, TB>> for Or<A, B>
+where
+    A: crate::parse::Unpack<TA>,
+    B: crate::parse::Unpack<TB>,
+{
+    fn unpack(self) -> Or<TA, TB> {
+        match self {
+            Or::Left(a) => Or::Left(a.unpack()),
+            Or::Right(b) => Or::Right(b.unpack()),
+        }
+    }
+}
+// TODO: Check if we need to impl unpack for Or<A, B> where B !Unpack and vice versa
+
 fn combine_alternative_errors(left_err: ParseError, right_err: ParseError) -> ParseError {
     if let Some(merged) = merge_expected_token_errors(&left_err, &right_err) {
         return merged;
@@ -394,5 +408,18 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn test_or_unpack() {
+        use crate::parse::Unpack;
+        type AltType = or!(i64, AlphaString);
+        let (result, _) = AltType::parse("42").unwrap();
+        let unpacked: Or<i64, String> = result.unpack();
+        assert_eq!(unpacked, Or::Left(42));
+
+        let (result, _) = AltType::parse("hello").unwrap();
+        let unpacked: Or<i64, String> = result.unpack();
+        assert_eq!(unpacked, Or::Right("hello".to_string()));
     }
 }

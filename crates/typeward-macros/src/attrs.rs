@@ -22,6 +22,7 @@ pub(crate) struct ContainerAttrs {
 pub(crate) struct FieldAttrs {
     pub(crate) parser_ty: Option<Type>,
     pub(crate) mappers: Vec<FieldMapper>,
+    pub(crate) unpack: bool,
 }
 
 #[derive(Clone)]
@@ -156,8 +157,9 @@ impl FieldDirective {
         match self {
             Self::From(FromArgs { parser_ty, mapper }) => {
                 plan.set_parser(parser_ty)?;
-                if let Some(mapper) = mapper {
-                    plan.infallible(mapper);
+                match mapper {
+                    Some(mapper) => plan.infallible(mapper),
+                    None => plan.unpack_from = true,
                 }
             }
             Self::Ws => plan.whitespace_field()?,
@@ -202,6 +204,7 @@ struct FieldPlanBuilder<'a> {
     parser_ty: Option<Type>,
     mappers: Vec<FieldMapper>,
     default: Option<DefaultValue>,
+    unpack_from: bool,
 }
 
 impl<'a> FieldPlanBuilder<'a> {
@@ -212,6 +215,7 @@ impl<'a> FieldPlanBuilder<'a> {
             parser_ty: None,
             mappers: Vec::new(),
             default: None,
+            unpack_from: false,
         }
     }
 
@@ -292,7 +296,23 @@ impl<'a> FieldPlanBuilder<'a> {
                 .take()
                 .unwrap_or_else(|| self.field.ty.clone());
             self.parser_ty = Some(parse_quote!(::core::option::Option<#base>));
+            let crate_path = self.crate_path;
+            let unpack_from = self.unpack_from;
             let mapper = match default {
+                DefaultValue::Default if unpack_from => parse_quote!(
+                    |__typeward_optional| ::core::option::Option::map(
+                        __typeward_optional,
+                        |__typeward_value| #crate_path::parse::Unpack::unpack(__typeward_value),
+                    )
+                    .unwrap_or_default()
+                ),
+                DefaultValue::Expr(default_value) if unpack_from => parse_quote!(
+                    |__typeward_optional| ::core::option::Option::map(
+                        __typeward_optional,
+                        |__typeward_value| #crate_path::parse::Unpack::unpack(__typeward_value),
+                    )
+                    .unwrap_or_else(|| #default_value)
+                ),
                 DefaultValue::Default => {
                     parse_quote!(|__typeward_optional| __typeward_optional.unwrap_or_default())
                 }
@@ -305,6 +325,7 @@ impl<'a> FieldPlanBuilder<'a> {
 
         Ok(FieldAttrs {
             parser_ty: self.parser_ty,
+            unpack: self.unpack_from && self.mappers.is_empty(),
             mappers: self.mappers,
         })
     }

@@ -236,7 +236,20 @@ where
 /// since downstream users may want to implement `Parse` for `Box<T>` directly for some types, and this allows them to do so without conflicting with the blanket impl.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct Nested<T>(Box<T>);
+pub struct Nested<T>(pub Box<T>);
+
+/// Unpacks the boxed value while preserving the `Nested` wrapper.
+///
+/// Use [`Nested::into_inner`] first when the wrapper itself should be removed.
+impl<T, U> crate::parse::Unpack<Nested<U>> for Nested<T>
+where
+    T: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> Nested<U> {
+        Nested::new(self.into_inner().unpack())
+    }
+}
 
 impl<'a, T, I> Parse<'a, I> for Nested<T>
 where
@@ -324,6 +337,7 @@ mod tests {
     use crate::error::SourceSpan;
     use crate::lit_token;
     use crate::literals::Null;
+    use crate::primitives::filtered::Positive;
 
     lit_token!(HelloParser, "hello");
 
@@ -441,5 +455,23 @@ mod tests {
 
         let value = <crate::combinators::Ws<i64> as ParseExt>::parse_complete(" 42 ").unwrap();
         assert_eq!(value.into_inner(), 42);
+    }
+
+    #[test]
+    fn test_nested_unpack() {
+        use crate::parse::Unpack;
+
+        let nested: Nested<Positive<i32>> = Nested::new(Positive::parse("42").unwrap().0);
+        let unpacked: i32 = nested.into_inner().unpack();
+        assert_eq!(unpacked, 42);
+    }
+
+    #[test]
+    fn test_nested_unpack_preserves_wrapper() {
+        use crate::parse::Unpack;
+
+        let nested: Nested<Positive<i32>> = Nested::new(Positive::parse("42").unwrap().0);
+        let unpacked: Nested<i32> = nested.unpack();
+        assert_eq!(unpacked.into_inner(), 42);
     }
 }

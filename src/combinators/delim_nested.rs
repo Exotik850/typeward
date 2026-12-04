@@ -58,6 +58,20 @@ pub type BracketedList<T, S> = Bracketed<Separated0<T, S>>;
 /// Braced list content, e.g. `{a, b, c}`.
 pub type BracedList<T, S> = Braced<Separated0<T, S>>;
 
+const fn equal(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < left.len() {
+        if left[i] != right[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 impl<'a, I, Left, Right, Inner> Parse<'a, I> for DelimNested<Left, Right, Inner>
 where
     I: ParseOffsetInput<'a>,
@@ -69,21 +83,18 @@ where
         input: I,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
-        // These checks are effectively const with respect to `Left`/`Right`
-        // but cannot be enforced at compile-time on stable Rust because
-        // `Token::VALUE` is a trait-level associated const of a generic param.
-        // The branches are monomorphized per instantiation, so the checks
-        // effectively have zero cost in the steady state.
-        if Left::VALUE.is_empty() || Right::VALUE.is_empty() {
-            return Err(ParseError::fatal(
-                "nested delimiters must be non-empty tokens",
-            ));
+        const {
+            assert!(!Left::VALUE.is_empty(), "Left delimiter must be non-empty");
+            assert!(
+                !Right::VALUE.is_empty(),
+                "Right delimiter must be non-empty"
+            );
+            assert!(
+                !equal(Left::VALUE.as_bytes(), Right::VALUE.as_bytes()),
+                "Left and Right delimiters must not be identical"
+            );
         }
-        if Left::VALUE == Right::VALUE {
-            return Err(ParseError::fatal(
-                "nested delimiters must not be identical tokens",
-            ));
-        }
+
         let (left, mut cursor) = Left::parse_with_context(input, context)?;
         let inner_start = cursor;
         let mut depth = 1usize;
@@ -161,6 +172,16 @@ where
 
         let (right, remaining) = Right::parse_with_context(close_start, context)?;
         Ok((DelimNested { left, inner, right }, remaining))
+    }
+}
+
+impl<Left, Right, Inner, U> crate::parse::Unpack<U> for DelimNested<Left, Right, Inner>
+where
+    Inner: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> U {
+        crate::parse::Unpack::unpack(self.into_inner())
     }
 }
 

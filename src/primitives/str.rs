@@ -125,6 +125,16 @@ impl<T, S: AsRef<str>, O: AsRef<str>> PartialEq<O> for TakeTillToken<T, S> {
     }
 }
 
+impl<T, S> crate::parse::Unpack<S> for TakeTillToken<T, S>
+where
+    S: AsRef<str>,
+{
+    #[inline]
+    fn unpack(self) -> S {
+        self.into_inner()
+    }
+}
+
 impl<'a, I, T, S> Parse<'a, I> for TakeTillToken<T, S>
 where
     I: Input<'a>,

@@ -65,10 +65,25 @@ where
     }
 }
 
+impl<T, C, U> crate::parse::Unpack<Vec<U>> for Collect<T, C>
+where
+    C: IntoIterator<Item = T>,
+    T: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> Vec<U> {
+        self.into_items()
+            .into_iter()
+            .map(crate::parse::Unpack::unpack)
+            .collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parse::Parse;
+    use crate::combinators::Ws;
+    use crate::parse::{Parse, Unpack};
     use crate::primitives::prelude::AlphaString;
 
     #[test]
@@ -88,5 +103,13 @@ mod tests {
     fn test_collect_rejects_non_consuming_parser() {
         let result = Collect::<(), Vec<()>>::parse("hello");
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_collect_unpacks_wrapped_items() {
+        let (collected, rest) = Collect::<Ws<i64>, Vec<Ws<i64>>>::parse("1 2 3").unwrap();
+        let values: Vec<i64> = collected.unpack();
+        assert_eq!(values, [1, 2, 3]);
+        assert_eq!(rest, "");
     }
 }

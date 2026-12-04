@@ -89,9 +89,39 @@ where
     }
 }
 
+impl<T, U> crate::parse::Unpack<Vec<U>> for Many1<T>
+where
+    T: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> Vec<U> {
+        self.items
+            .into_iter()
+            .map(crate::parse::Unpack::unpack)
+            .collect()
+    }
+}
+
+impl<T, U> crate::parse::Unpack<Many1<U>> for Many1<T>
+where
+    T: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> Many1<U> {
+        Many1 {
+            items: self
+                .items
+                .into_iter()
+                .map(crate::parse::Unpack::unpack)
+                .collect(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::parse::Parse;
+    use crate::combinators::Ws;
+    use crate::parse::{Parse, Unpack};
 
     use super::*;
 
@@ -118,5 +148,13 @@ mod tests {
     fn many1_rejects_non_consuming_parser() {
         let result = Many1::<()>::parse("input");
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn many1_unpacks_wrapped_items() {
+        let (many, rest) = Many1::<Ws<i64>>::parse("1 2 3").unwrap();
+        let many: Many1<i64> = many.unpack();
+        assert_eq!(many.items(), [1, 2, 3]);
+        assert_eq!(rest, "");
     }
 }
