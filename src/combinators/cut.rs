@@ -64,13 +64,23 @@ where
     }
 }
 
+impl<T, U> crate::parse::Unpack<T> for Cut<U>
+where
+    U: crate::parse::Unpack<T>,
+{
+    #[inline]
+    fn unpack(self) -> T {
+        self.0.unpack()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::combinators::ws::Ws;
     use crate::error::SourceSpan;
     use crate::literals::*;
-    use crate::parse::Parse;
+    use crate::parse::{Parse, Unpack};
 
     #[test]
     fn cut_promotes_recoverable_errors_to_fatal() {
@@ -95,5 +105,14 @@ mod tests {
         let err = Vec::<Item>::parse("1 null 2 nope").unwrap_err();
         assert!(err.is_fatal());
         assert_eq!(err.span(), Some(SourceSpan::point(9)));
+    }
+
+    #[test]
+    fn cut_unpacks_inner() {
+        type Parser = Cut<Ws<i64>>;
+
+        let (parsed, rest) = Parser::parse("  -42x").unwrap();
+        assert_eq!(parsed.unpack(), -42);
+        assert_eq!(rest, "x");
     }
 }

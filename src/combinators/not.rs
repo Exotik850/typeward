@@ -53,6 +53,16 @@ where
     }
 }
 
+impl<P, S, U> crate::parse::Unpack<U> for Not<P, S>
+where
+    S: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> U {
+        self.value.unpack()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

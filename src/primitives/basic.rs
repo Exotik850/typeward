@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use crate::parse::{ParseOffsetInput, current_parse_offset};
+use crate::parse::{ParseOffsetInput, Unpack, current_parse_offset};
 use crate::{input::Input, parse::Parse};
 
 /// A parser output representing a successful empty result.
@@ -13,6 +13,12 @@ pub type Success = ();
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Rest<I> {
     value: I,
+}
+
+impl<I> Unpack<I> for Rest<I> {
+    fn unpack(self) -> I {
+        self.value
+    }
 }
 
 impl<'a, I> Parse<'a, I> for Rest<I>

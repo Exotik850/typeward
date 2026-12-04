@@ -58,6 +58,7 @@ macro_rules! impl_unpack_identity {
 
 impl_unpack_identity!(
     (),
+    &str,
     bool,
     char,
     String,
@@ -76,8 +77,6 @@ impl_unpack_identity!(
     f32,
     f64,
 );
-
-impl Unpackable for &str {}
 
 impl<'a> Unpackable for Cow<'a, str> {}
 

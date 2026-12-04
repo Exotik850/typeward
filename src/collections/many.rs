@@ -89,6 +89,16 @@ where
     }
 }
 
+impl<T, U> crate::parse::Unpack<Vec<U>> for Many1<T>
+where
+    T: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> Vec<U> {
+        self.items.into_iter().map(crate::parse::Unpack::unpack).collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::parse::Parse;
