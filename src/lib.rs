@@ -1,3 +1,5 @@
+#![allow(clippy::missing_errors_doc)]
+
 #![doc = include_str!("../README.md")]
 //! # Module Overview
 //!

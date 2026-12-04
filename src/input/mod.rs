@@ -31,6 +31,7 @@ pub trait Input<'a>: Copy + Sized {
     fn input_len(self) -> usize;
 
     /// Trims leading whitespace and returns the remaining input.
+    #[must_use]
     fn trim_start(self) -> Self;
 
     /// Returns true when no input remains.

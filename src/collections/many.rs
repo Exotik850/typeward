@@ -34,6 +34,7 @@ impl<T> Many1<T> {
     }
 
     #[must_use]
+    #[allow(clippy::missing_panics_doc)]
     /// Returns the first parsed item.
     pub fn first(&self) -> &T {
         // Invariant: `Many1::parse_with_context` only constructs the value
@@ -44,6 +45,7 @@ impl<T> Many1<T> {
     }
 
     #[must_use]
+    #[allow(clippy::missing_panics_doc)]
     /// Returns the last parsed item.
     pub fn last(&self) -> &T {
         self.items
