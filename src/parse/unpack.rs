@@ -78,7 +78,7 @@ impl_unpack_identity!(
     f64,
 );
 
-impl<'a> Unpackable for Cow<'a, str> {}
+impl Unpackable for Cow<'_, str> {}
 
 impl<T> Unpackable for Vec<T> {}
 
