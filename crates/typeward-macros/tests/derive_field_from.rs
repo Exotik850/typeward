@@ -58,11 +58,29 @@ struct FromTypeOnlyField {
     value: i64,
 }
 
+#[derive(Debug, PartialEq, Parse)]
+struct FromTypeWithDefaultField {
+    #[parse(from(Ws<i64>), default)]
+    value: i64,
+}
+
+#[derive(Debug, PartialEq, Parse)]
+struct FromTypeWithDefaultExprField {
+    #[parse(from(Ws<i64>), default = 99)]
+    value: i64,
+}
+
 type BracketedNumbers = Ws<BracketedList<Ws<i64>, Ws<Comma>>>;
 
 #[derive(Debug, PartialEq, Parse)]
 struct UnpackedListField {
     #[parse(from(BracketedNumbers))]
+    values: Vec<i64>,
+}
+
+#[derive(Debug, PartialEq, Parse)]
+struct UnpackedListWithDefaultField {
+    #[parse(from(BracketedNumbers), default)]
     values: Vec<i64>,
 }
 
@@ -131,8 +149,35 @@ fn derive_parse_field_from_type_only_unpacks_parser_output() {
 }
 
 #[test]
+fn derive_parse_field_from_with_default_unpacks_parser_output() {
+    let parsed = parse_complete::<FromTypeWithDefaultField>("").unwrap();
+    assert_eq!(parsed.value, 0);
+
+    let parsed = parse_complete::<FromTypeWithDefaultField>("   5").unwrap();
+    assert_eq!(parsed.value, 5);
+}
+
+#[test]
+fn derive_parse_field_from_with_default_expr_unpacks_parser_output() {
+    let parsed = parse_complete::<FromTypeWithDefaultExprField>("").unwrap();
+    assert_eq!(parsed.value, 99);
+
+    let parsed = parse_complete::<FromTypeWithDefaultExprField>("   5").unwrap();
+    assert_eq!(parsed.value, 5);
+}
+
+#[test]
 fn derive_parse_field_from_type_only_unpacks_collections() {
     let parsed = parse_complete::<UnpackedListField>(" [1, 2, 3]").unwrap();
+    assert_eq!(parsed.values, [1, 2, 3]);
+}
+
+#[test]
+fn derive_parse_field_from_with_default_unpacks_collections() {
+    let parsed = parse_complete::<UnpackedListWithDefaultField>("").unwrap();
+    assert!(parsed.values.is_empty());
+
+    let parsed = parse_complete::<UnpackedListWithDefaultField>(" [1, 2, 3]").unwrap();
     assert_eq!(parsed.values, [1, 2, 3]);
 }
 

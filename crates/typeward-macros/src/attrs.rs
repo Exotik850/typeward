@@ -296,7 +296,23 @@ impl<'a> FieldPlanBuilder<'a> {
                 .take()
                 .unwrap_or_else(|| self.field.ty.clone());
             self.parser_ty = Some(parse_quote!(::core::option::Option<#base>));
+            let crate_path = self.crate_path;
+            let unpack_from = self.unpack_from;
             let mapper = match default {
+                DefaultValue::Default if unpack_from => parse_quote!(
+                    |__typeward_optional| ::core::option::Option::map(
+                        __typeward_optional,
+                        |__typeward_value| #crate_path::parse::Unpack::unpack(__typeward_value),
+                    )
+                    .unwrap_or_default()
+                ),
+                DefaultValue::Expr(default_value) if unpack_from => parse_quote!(
+                    |__typeward_optional| ::core::option::Option::map(
+                        __typeward_optional,
+                        |__typeward_value| #crate_path::parse::Unpack::unpack(__typeward_value),
+                    )
+                    .unwrap_or_else(|| #default_value)
+                ),
                 DefaultValue::Default => {
                     parse_quote!(|__typeward_optional| __typeward_optional.unwrap_or_default())
                 }
