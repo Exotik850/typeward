@@ -1,9 +1,7 @@
+use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use std::fmt::Write;
-use std::io::Cursor;
 use std::hint::black_box;
-use criterion::{
-    BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main,
-};
+use std::io::Cursor;
 use typeward::prelude::*;
 
 type ScalarValue = or!(Ws<Null>, Ws<bool>, Ws<f64>);

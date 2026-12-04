@@ -170,7 +170,10 @@ where
 {
     #[inline]
     fn unpack(self) -> Vec<U> {
-        self.items.into_iter().map(crate::parse::Unpack::unpack).collect()
+        self.items
+            .into_iter()
+            .map(crate::parse::Unpack::unpack)
+            .collect()
     }
 }
 

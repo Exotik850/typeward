@@ -83,11 +83,16 @@ where
         input: I,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
-
         const {
-          assert!(!Left::VALUE.is_empty(), "Left delimiter must be non-empty");
-          assert!(!Right::VALUE.is_empty(), "Right delimiter must be non-empty");
-          assert!(!equal(Left::VALUE.as_bytes(), Right::VALUE.as_bytes()), "Left and Right delimiters must not be identical");
+            assert!(!Left::VALUE.is_empty(), "Left delimiter must be non-empty");
+            assert!(
+                !Right::VALUE.is_empty(),
+                "Right delimiter must be non-empty"
+            );
+            assert!(
+                !equal(Left::VALUE.as_bytes(), Right::VALUE.as_bytes()),
+                "Left and Right delimiters must not be identical"
+            );
         }
 
         let (left, mut cursor) = Left::parse_with_context(input, context)?;
