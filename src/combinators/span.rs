@@ -114,9 +114,16 @@ impl<T> SpanExt for T {
     type Spanned = Span<T>;
 }
 
-// Implement `Unpackable` for `Span<T>` so that users need to call `unpack` on the inner value 
-// which makes it easier to work with specific spans in nested parsing scenarios.
-impl<T> crate::parse::Unpackable for Span<T> {}
+/// Unpacks the wrapped value while preserving the captured span.
+impl<T, U> crate::parse::Unpack<Span<U>> for Span<T>
+where
+    T: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> Span<U> {
+        self.map(crate::parse::Unpack::unpack)
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -164,5 +171,24 @@ mod tests {
         assert_eq!(spanned.span, 0..7);
         assert_eq!(spanned.inner.right.span, 2..7);
         assert_eq!(rest, b"!");
+    }
+
+    #[test]
+    fn test_span_unpack() {
+        use crate::parse::Unpack;
+        let (spanned, rest) = Span::<Ws<i64>>::parse("  -12x").unwrap();
+        let unpacked: Span<i64> = spanned.unpack();
+        assert_eq!(unpacked.inner, -12);
+        assert_eq!(unpacked.span, 0..5);
+        assert_eq!(rest, "x");
+    }
+
+    #[test]
+    fn test_span_unpack_identity() {
+        use crate::parse::Unpack;
+        let spanned = Span::new(7_i64, (0..1).into());
+        let unpacked: Span<i64> = spanned.unpack();
+        assert_eq!(unpacked.inner, 7);
+        assert_eq!(unpacked.span, 0..1);
     }
 }

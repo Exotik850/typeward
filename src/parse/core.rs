@@ -238,10 +238,18 @@ where
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Nested<T>(pub Box<T>);
 
-// Implement `Unpackable` instead of `Unpack` to force the user to 
-// explicitly call `unpack` on the inner type, rather than automatically unpacking it when the outer type is unpacked.
-// This is to avoid moving stuff out of the box when the user may want to keep it boxed for some reason.
-impl<T> crate::parse::Unpackable for Nested<T> {}
+/// Unpacks the boxed value while preserving the `Nested` wrapper.
+///
+/// Use [`Nested::into_inner`] first when the wrapper itself should be removed.
+impl<T, U> crate::parse::Unpack<Nested<U>> for Nested<T>
+where
+    T: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> Nested<U> {
+        Nested::new(self.into_inner().unpack())
+    }
+}
 
 impl<'a, T, I> Parse<'a, I> for Nested<T>
 where
@@ -329,7 +337,7 @@ mod tests {
     use crate::error::SourceSpan;
     use crate::lit_token;
     use crate::literals::Null;
-use crate::primitives::filtered::Positive;
+    use crate::primitives::filtered::Positive;
 
     lit_token!(HelloParser, "hello");
 
@@ -452,9 +460,18 @@ use crate::primitives::filtered::Positive;
     #[test]
     fn test_nested_unpack() {
         use crate::parse::Unpack;
-      
+
         let nested: Nested<Positive<i32>> = Nested::new(Positive::parse("42").unwrap().0);
         let unpacked: i32 = nested.into_inner().unpack();
         assert_eq!(unpacked, 42);
+    }
+
+    #[test]
+    fn test_nested_unpack_preserves_wrapper() {
+        use crate::parse::Unpack;
+
+        let nested: Nested<Positive<i32>> = Nested::new(Positive::parse("42").unwrap().0);
+        let unpacked: Nested<i32> = nested.unpack();
+        assert_eq!(unpacked.into_inner(), 42);
     }
 }

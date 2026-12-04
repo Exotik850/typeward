@@ -6,11 +6,21 @@
 //! caller request the output type they actually want and recursively removes
 //! those transparent wrappers.
 //!
+//! Container outputs are unpacked recursively: `Vec<T>` becomes `Vec<U>`,
+//! `Option<T>` becomes `Option<U>`, and tuples unpack each element. `Span<T>`
+//! and [`Nested`](crate::parse::Nested) preserve their wrapper while unpacking
+//! the wrapped value, so `Span<Ws<i64>>` unpacks to `Span<i64>`.
+//!
+//! `Box<T>` is transparent: `Box<Ws<i64>>` can be unpacked directly to `i64`
+//! through Rust's auto-deref. A boxed target such as `Box<i64>` is not
+//! supported because it would overlap with the identity implementation; use
+//! `Box::new(value.unpack())` instead.
+//!
 //! Most users do not call [`Unpack`] directly. Deriving
 //! [`Parse`](crate::parse::Parse) uses it automatically for
 //! `#[parse(from(ParserType))]` fields that do not provide an explicit mapper.
 
-use std::borrow::Cow;
+use std::{borrow::Cow, marker::PhantomData};
 
 /// Marker for types that are already their own unpacked output.
 ///
@@ -18,6 +28,11 @@ use std::borrow::Cow;
 /// this trait so that it cannot overlap with the transparent-wrapper
 /// implementations. Types that derive [`Parse`](crate::parse::Parse) implement
 /// this trait automatically.
+///
+/// Containers such as `Vec`, `Option`, `Span`, `Nested`, `Many1`, and `Collect`
+/// intentionally do not implement this trait: they recursively unpack their
+/// contents instead of being their own unpacked output when their contents are
+/// wrappers.
 pub trait Unpackable {}
 
 /// Converts a parsed value into a requested output type by recursively
@@ -58,10 +73,11 @@ macro_rules! impl_unpack_identity {
 
 impl_unpack_identity!(
     (),
-    &str,
-    bool,
     char,
+    &str,
     String,
+    Cow<'_, str>,
+    bool,
     u8,
     u16,
     u32,
@@ -78,14 +94,65 @@ impl_unpack_identity!(
     f64,
 );
 
-impl Unpackable for Cow<'_, str> {}
+impl<T, U> Unpack<Vec<U>> for Vec<T>
+where
+    T: Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> Vec<U> {
+        self.into_iter().map(crate::parse::Unpack::unpack).collect()
+    }
+}
 
-impl<T> Unpackable for Vec<T> {}
+impl<T, U> Unpack<Option<U>> for Option<T>
+where
+    T: Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> Option<U> {
+        self.map(crate::parse::Unpack::unpack)
+    }
+}
 
-impl<T> Unpackable for Option<T> {}
+macro_rules! unpack_tuple {
+    ($($ty:ty),*) => {
+      pastey::paste! {
+        impl<$($ty),* , $([< T $ty >]),*> Unpack<($([< T $ty >]),*)> for ($($ty),*)
+        where
+            $($ty: Unpack<[< T $ty >]>),*
+        {
+            #[inline]
+            fn unpack(self) -> ($([< T $ty >]),*) {
+                let ($([<$ty:lower>]),*) = self;
+                ($([<$ty:lower>].unpack()),*)
+            }
+        }
+      }
+    };
+}
+
+unpack_tuple!(A, B);
+unpack_tuple!(A, B, C);
+unpack_tuple!(A, B, C, D);
+unpack_tuple!(A, B, C, D, E);
+unpack_tuple!(A, B, C, D, E, F);
+unpack_tuple!(A, B, C, D, E, F, G);
+unpack_tuple!(A, B, C, D, E, F, G, H);
+unpack_tuple!(A, B, C, D, E, F, G, H, I);
+unpack_tuple!(A, B, C, D, E, F, G, H, I, J);
+unpack_tuple!(A, B, C, D, E, F, G, H, I, J, K);
+
+impl<T> Unpackable for PhantomData<T> {}
+
+impl<T> Unpack<()> for PhantomData<T> {
+    #[inline]
+    fn unpack(self) {}
+}
 
 #[cfg(test)]
 mod tests {
+    use std::marker::PhantomData;
+
     use crate::prelude::*;
 
     type Quoted = DelimitedExact<Ws<DoubleQuote>, DoubleQuote, TakeTillToken<DoubleQuote>>;
@@ -96,6 +163,54 @@ mod tests {
     fn identity_unpacks_to_itself() {
         let value: i64 = Unpack::unpack(42);
         assert_eq!(value, 42);
+    }
+
+    #[test]
+    fn tuple_unpacks_to_tuple() {
+        let value: (i64, i64) = Unpack::unpack((42, 43));
+        assert_eq!(value, (42, 43));
+    }
+
+    #[test]
+    fn vec_unpacks_wrapped_values() {
+        let values: Vec<Ws<i64>> = vec![Ws(1), Ws(2)];
+        let values: Vec<i64> = values.unpack();
+        assert_eq!(values, [1, 2]);
+    }
+
+    #[test]
+    fn option_unpacks_wrapped_value() {
+        let value: Option<Ws<i64>> = Some(Ws(7));
+        let value: Option<i64> = value.unpack();
+        assert_eq!(value, Some(7));
+    }
+
+    #[test]
+    fn box_unpacks_transparently() {
+        let value: Box<Ws<i64>> = Box::new(Ws(7));
+        let value: i64 = value.unpack();
+        assert_eq!(value, 7);
+    }
+
+    #[test]
+    fn phantom_data_unpacks_to_unit_and_itself() {
+        let unit: () = PhantomData::<i64>.unpack();
+        assert_eq!(unit, ());
+
+        let identity: PhantomData<i64> = PhantomData::<i64>.unpack();
+        assert_eq!(identity, PhantomData);
+    }
+
+    #[test]
+    fn tuple_unpacks_wrapped_values() {
+        let value: (i64, i64) = Unpack::unpack((Ws(42), Ws(43)));
+        assert_eq!(value, (42, 43));
+    }
+
+    #[test]
+    fn tuple_unpacks_one_wrapped_value() {
+        let value: (i64, i64) = Unpack::unpack((42, Ws(43)));
+        assert_eq!(value, (42, 43));
     }
 
     #[test]
@@ -112,6 +227,13 @@ mod tests {
         assert_eq!(rest, "");
         let value: Vec<i64> = value.unpack();
         assert_eq!(value, [1, 2, 3]);
+    }
+
+    #[test]
+    fn unpacks_nested_option() {
+        let value = Ws::<Option<Ws<i64>>>::parse("42 43").unwrap().0;
+        let value: Option<i64> = value.unpack();
+        assert_eq!(value, Some(42));
     }
 
     #[test]
