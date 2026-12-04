@@ -180,16 +180,16 @@ parse_wrapper_ctor!(std::num::Saturating<T>, std::num::Saturating);
 
 macro_rules! parse_tuple {
     ($($ty:ident),+) => {
-        impl<'a, I, $($ty),+> Parse<'a, I> for ($($ty),+)
+        impl<'a, II, $($ty),+> Parse<'a, II> for ($($ty),+)
         where
-            I: Input<'a>,
-            $($ty: Parse<'a, I>),+
+            II: Input<'a>,
+            $($ty: Parse<'a, II>),+
         {
             #[inline]
             fn parse_with_context(
-                mut input: I,
+                mut input: II,
                 context: &mut ParseOffsetContext,
-            ) -> ParseResult<(Self, I)> {
+            ) -> ParseResult<(Self, II)> {
                 #[allow(non_snake_case)]
                 let ($($ty),+) = (
                     $(
@@ -206,15 +206,7 @@ macro_rules! parse_tuple {
     };
 }
 
-parse_tuple!(A, B);
-parse_tuple!(A, B, C);
-parse_tuple!(A, B, C, D);
-parse_tuple!(A, B, C, D, E);
-parse_tuple!(A, B, C, D, E, F);
-parse_tuple!(A, B, C, D, E, F, G);
-parse_tuple!(A, B, C, D, E, F, G, H);
-parse_tuple!(A, B, C, D, E, F, G, H, K);
-parse_tuple!(A, B, C, D, E, F, G, H, K, J);
+for_all_tuples!(parse_tuple);
 
 impl<'a, I, T> Parse<'a, I> for Cow<'a, T>
 where

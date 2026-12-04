@@ -78,7 +78,7 @@ macro_rules! unpack_and {
 }
 
 macro_rules! unpack_tuple_and {
-    (($($t:ty),+)) => {
+    ($($t:ty),+) => {
         pastey::paste! {
           impl <
               $($t),+ ,
@@ -99,16 +99,7 @@ macro_rules! unpack_tuple_and {
     };
 }
 
-unpack_tuple_and!((A, B));
-unpack_tuple_and!((A, B, C));
-unpack_tuple_and!((A, B, C, D));
-unpack_tuple_and!((A, B, C, D, E));
-unpack_tuple_and!((A, B, C, D, E, F));
-unpack_tuple_and!((A, B, C, D, E, F, G));
-unpack_tuple_and!((A, B, C, D, E, F, G, H));
-unpack_tuple_and!((A, B, C, D, E, F, G, H, I));
-unpack_tuple_and!((A, B, C, D, E, F, G, H, I, J));
-unpack_tuple_and!((A, B, C, D, E, F, G, H, I, J, K));
+for_all_tuples!(unpack_tuple_and);
 
 impl<'a, I, A, B> Parse<'a, I> for And<A, B>
 where

@@ -160,16 +160,7 @@ macro_rules! unpack_tuple {
     };
 }
 
-unpack_tuple!(A, B);
-unpack_tuple!(A, B, C);
-unpack_tuple!(A, B, C, D);
-unpack_tuple!(A, B, C, D, E);
-unpack_tuple!(A, B, C, D, E, F);
-unpack_tuple!(A, B, C, D, E, F, G);
-unpack_tuple!(A, B, C, D, E, F, G, H);
-unpack_tuple!(A, B, C, D, E, F, G, H, I);
-unpack_tuple!(A, B, C, D, E, F, G, H, I, J);
-unpack_tuple!(A, B, C, D, E, F, G, H, I, J, K);
+for_all_tuples!(unpack_tuple);
 
 impl<T> Unpackable for PhantomData<T> {}
 

@@ -22,6 +22,21 @@ pub mod __private {
     pub use serde::{Deserialize, Serialize};
 }
 
+macro_rules! for_all_tuples {
+    ($exp:tt) => {
+        $exp!(A, B);
+        $exp!(A, B, C);
+        $exp!(A, B, C, D);
+        $exp!(A, B, C, D, E);
+        $exp!(A, B, C, D, E, F);
+        $exp!(A, B, C, D, E, F, G);
+        $exp!(A, B, C, D, E, F, G, H);
+        $exp!(A, B, C, D, E, F, G, H, I);
+        $exp!(A, B, C, D, E, F, G, H, I, J);
+        $exp!(A, B, C, D, E, F, G, H, I, J, K);
+    };
+}
+
 pub mod collections;
 pub mod combinators;
 pub mod error;
