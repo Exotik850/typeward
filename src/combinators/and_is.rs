@@ -77,6 +77,15 @@ where
     }
 }
 
+impl<A, B, T> crate::parse::Unpack<T> for AndIs<A, B>
+where
+    A: crate::parse::Unpack<T>,
+{
+    fn unpack(self) -> T {
+        self.value.unpack()
+    }
+}
+
 /// A macro to create an `AndIs` parser with a value type and one or more validator types.
 ///
 /// Example:

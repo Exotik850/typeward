@@ -117,7 +117,8 @@ macro_rules! parse_filtered {
         #[derive(Debug, PartialEq, Eq, Clone, Hash, Default, PartialOrd, Ord)]
         #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
         #[doc = concat!("Parses `T` and succeeds only when the value satisfies the `", stringify!($name), "` predicate.")]
-        pub struct $name<T>(pub T);
+        pub struct $name<T>(T);
+
         $(
             impl<'a, I> $crate::parse::Parse<'a, I> for $name<$ty>
             where
@@ -143,8 +144,14 @@ macro_rules! parse_filtered {
                     Ok(($name(result), rest))
                 }
             }
-
           )*
+
+          impl<T> std::ops::Deref for $name<T> {
+              type Target = T;
+              fn deref(&self) -> &Self::Target {
+                  &self.0
+              }
+          }
 
           impl<T> $crate::parse::Unpack<T> for $name<T>
           {

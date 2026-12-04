@@ -114,6 +114,10 @@ impl<T> SpanExt for T {
     type Spanned = Span<T>;
 }
 
+// Implement `Unpackable` for `Span<T>` so that users need to call `unpack` on the inner value 
+// which makes it easier to work with specific spans in nested parsing scenarios.
+impl<T> crate::parse::Unpackable for Span<T> {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

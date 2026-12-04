@@ -24,8 +24,19 @@ where
     }
 }
 
+impl<P, U> crate::parse::Unpack<U> for Peek<P>
+where
+    P: crate::parse::Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> U {
+        self.value.unpack()
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use crate::parse::Unpack;
     use crate::{combinators::and::And, primitives::filtered::AlphaString};
 
     use super::*;
@@ -45,5 +56,13 @@ mod tests {
         assert_eq!(result.left, 42);
         assert_eq!(result.right.value, "abc");
         assert_eq!(rest, "abc");
+    }
+
+    #[test]
+    fn test_peek_unpack() {
+        let input = "42";
+        let peek = Peek::<i64>::parse(input).unwrap().0;
+        let result = peek.unpack();
+        assert_eq!(result, 42);
     }
 }

@@ -44,37 +44,33 @@ impl<A, B, C> And<A, And<B, C>> {
     }
 }
 
-impl<A, B, TA, TB> crate::parse::Unpack<(TA, TB)> for And<A, B>
-where
-    A: crate::parse::Unpack<TA>,
-    B: crate::parse::Unpack<TB>,
-{
-    #[inline]
-    fn unpack(self) -> (TA, TB) {
-        let (left, right) = self.into_parts();
-        (
-            crate::parse::Unpack::unpack(left),
-            crate::parse::Unpack::unpack(right),
-        )
-    }
+macro_rules! unpack_tuple_and {
+    (($($t:ty),+)) => {
+        pastey::paste! {
+          impl<$($t),+ , $([< T $t  >]),* > $crate::parse::Unpack<($([< T $t >]),+)> for $crate::and!($($t),+)
+          where
+              $($t: $crate::parse::Unpack<[< T $t >]>,)+
+          {
+              #[inline]
+              fn unpack(self) -> ($([< T $t >]),+) {
+                  let ($([< $t:lower >],)*) = $crate::unpack_and!(self, ($($t),+));
+                  ($([< $t:lower >].unpack(),)+)
+              }
+          }
+        }
+    };
 }
 
-impl<A, B, C, TA, TB, TC> crate::parse::Unpack<(TA, TB, TC)> for And<A, And<B, C>>
-where
-    A: crate::parse::Unpack<TA>,
-    B: crate::parse::Unpack<TB>,
-    C: crate::parse::Unpack<TC>,
-{
-    #[inline]
-    fn unpack(self) -> (TA, TB, TC) {
-        let (a, b, c) = self.flatten();
-        (
-            crate::parse::Unpack::unpack(a),
-            crate::parse::Unpack::unpack(b),
-            crate::parse::Unpack::unpack(c),
-        )
-    }
-}
+unpack_tuple_and!((A, B));
+unpack_tuple_and!((A, B, C));
+unpack_tuple_and!((A, B, C, D));
+unpack_tuple_and!((A, B, C, D, E));
+unpack_tuple_and!((A, B, C, D, E, F));
+unpack_tuple_and!((A, B, C, D, E, F, G));
+unpack_tuple_and!((A, B, C, D, E, F, G, H));
+unpack_tuple_and!((A, B, C, D, E, F, G, H, I));
+unpack_tuple_and!((A, B, C, D, E, F, G, H, I, J));
+unpack_tuple_and!((A, B, C, D, E, F, G, H, I, J, K));
 
 impl<'a, I, A, B> Parse<'a, I> for And<A, B>
 where
@@ -99,7 +95,7 @@ macro_rules! and {
     ($a:ty, $b:ty) => {
         $crate::combinators::and::And<$a, $b>
     };
-    ($a:ty, $($rest:ty),+) => {
+    ($a:ty, $($rest:ty),+ $(,)?) => {
         $crate::combinators::and::And<$a, $crate::and!($($rest),+)>
     };
 }
@@ -110,7 +106,7 @@ macro_rules! new_and {
     ($a:expr, $b:expr) => {
         $crate::combinators::and::And::new($a, $b)
     };
-    ($a:expr, $($rest:expr),+) => {
+    ($a:expr, $($rest:expr),+ $(,)?) => {
         $crate::combinators::and::And::new($a, $crate::new_and!($($rest),+))
     };
 }

@@ -236,7 +236,12 @@ where
 /// since downstream users may want to implement `Parse` for `Box<T>` directly for some types, and this allows them to do so without conflicting with the blanket impl.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct Nested<T>(Box<T>);
+pub struct Nested<T>(pub Box<T>);
+
+// Implement `Unpackable` instead of `Unpack` to force the user to 
+// explicitly call `unpack` on the inner type, rather than automatically unpacking it when the outer type is unpacked.
+// This is to avoid moving stuff out of the box when the user may want to keep it boxed for some reason.
+impl<T> crate::parse::Unpackable for Nested<T> {}
 
 impl<'a, T, I> Parse<'a, I> for Nested<T>
 where
@@ -324,6 +329,7 @@ mod tests {
     use crate::error::SourceSpan;
     use crate::lit_token;
     use crate::literals::Null;
+use crate::primitives::filtered::Positive;
 
     lit_token!(HelloParser, "hello");
 
@@ -441,5 +447,14 @@ mod tests {
 
         let value = <crate::combinators::Ws<i64> as ParseExt>::parse_complete(" 42 ").unwrap();
         assert_eq!(value.into_inner(), 42);
+    }
+
+    #[test]
+    fn test_nested_unpack() {
+        use crate::parse::Unpack;
+      
+        let nested: Nested<Positive<i32>> = Nested::new(Positive::parse("42").unwrap().0);
+        let unpacked: i32 = nested.into_inner().unpack();
+        assert_eq!(unpacked, 42);
     }
 }

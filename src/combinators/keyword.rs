@@ -119,6 +119,16 @@ where
     }
 }
 
+impl<T, B> crate::parse::Unpack<T> for Keyword<T, B>
+where
+    T: crate::parse::Unpack<T>,
+{
+    #[inline]
+    fn unpack(self) -> T {
+        self.token.unpack()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::{
