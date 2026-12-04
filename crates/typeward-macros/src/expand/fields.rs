@@ -174,6 +174,7 @@ pub(crate) fn build_binding_transform_tokens(
             let parser_tys: Vec<_> = field_plans.iter().map(|plan| &plan.parser_ty).collect();
 
             quote! {
+                #[allow(deprecated)]
                 let (#(#parsed_bindings),*) =
                     #crate_path::unpack_and!(#parsed_value, (#(#parser_tys),*));
                 #(#mapping_stmts)*

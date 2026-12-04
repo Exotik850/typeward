@@ -54,7 +54,11 @@ pub mod prelude {
     };
     pub use crate::primitives::prelude::*;
     pub use crate::token::Token;
-    pub use crate::{and, and_is, new_and, or, or_match, unpack_and};
+    pub use crate::{and, and_is, new_and, or, or_match};
+
+    #[allow(deprecated)]
+    pub use crate::unpack_and;
+
     #[cfg(feature = "macros")]
     pub use typeward_macros::Parse;
 }
