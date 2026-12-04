@@ -1,9 +1,7 @@
 use std::marker::PhantomData;
 
 use crate::{
-    error::ParseResult,
-    parse::Parse,
-    prelude::{And, WhitespaceStr},
+    combinators::Delimited, error::ParseResult, parse::Parse, prelude::{And, WhitespaceStr},
 };
 
 /// A wrapper parser that ignores the output of `T`.
@@ -18,14 +16,14 @@ pub type Preceded<P, T> = And<Ignore<P>, T>;
 /// A parser that matches `A` followed by `B`, but only retains the output of `A`.
 pub type Terminated<T, S> = And<T, Ignore<S>>;
 /// A parser that matches `A` followed by `B` followed by `C`, but only retains the output of `B`.
-pub type Between<S, T, E> = And<Ignore<S>, And<T, Ignore<E>>>;
+pub type Between<S, T, E> = Delimited<Ignore<S>, Ignore<E>, T>;
 /// A parser that matches `T` surrounded by optional whitespace, retaining only the output of `T`.
 pub type Trim<T> = Between<Option<WhitespaceStr<'static>>, T, Option<WhitespaceStr<'static>>>;
 
 impl<T> Trim<T> {
     /// Returns the retained inner value.
     pub fn value(&self) -> &T {
-        self.right.left()
+        self.inner()
     }
 }
 
@@ -224,7 +222,7 @@ mod tests {
     #[test]
     fn test_trim_unpack_ignores_whitespace() {
         let (trimmed, rest) = Trim::<Alpha>::parse("  abc  ").unwrap();
-        let ((), (value, ())): ((), (String, ())) = trimmed.unpack();
+        let value = trimmed.unpack();
         assert_eq!(value, "abc");
         assert_eq!(rest, "");
     }
