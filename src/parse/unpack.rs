@@ -6,19 +6,10 @@
 //! caller request the output type they actually want and recursively removes
 //! those transparent wrappers.
 //!
-//! Container outputs are unpacked recursively: `Vec<T>` becomes `Vec<U>`,
-//! `Option<T>` becomes `Option<U>`, and tuples unpack each element. `Span<T>`
-//! and [`Nested`](crate::parse::Nested) preserve their wrapper while unpacking
-//! the wrapped value, so `Span<Ws<i64>>` unpacks to `Span<i64>`.
-//!
-//! `Box<T>` is transparent: `Box<Ws<i64>>` can be unpacked directly to `i64`
-//! through Rust's auto-deref. A boxed target such as `Box<i64>` is not
-//! supported because it would overlap with the identity implementation; use
-//! `Box::new(value.unpack())` instead.
-//!
 //! Most users do not call [`Unpack`] directly. Deriving
 //! [`Parse`](crate::parse::Parse) uses it automatically for
 //! `#[parse(from(ParserType))]` fields that do not provide an explicit mapper.
+//! See [`Unpack`] for the conversion rules.
 
 use std::{borrow::Cow, marker::PhantomData};
 
@@ -51,6 +42,44 @@ pub trait Unpackable {}
 /// let values: Vec<i64> = values.unpack();
 /// assert_eq!(values, [1, 2, 3]);
 /// ```
+///
+/// # Conversion rules
+///
+/// - Transparent wrappers such as [`Ws`](crate::combinators::Ws),
+///   [`DelimitedExact`](crate::combinators::DelimitedExact),
+///   [`DelimNested`](crate::combinators::DelimNested), and
+///   [`And`](crate::combinators::And) are removed.
+/// - Containers recurse into their contents: `Vec<T>` becomes `Vec<U>`,
+///   `Option<T>` becomes `Option<U>`, and tuples unpack each element.
+///   Collection wrappers such as [`Many1`](crate::collections::Many1),
+///   [`Repeat`](crate::collections::Repeat),
+///   [`Separated`](crate::combinators::Separated), and
+///   [`Collect`](crate::collections::Collect) unpack to their item collection.
+/// - [`Span<T>`](crate::combinators::Span) and
+///   [`Nested<T>`](crate::parse::Nested) preserve their wrapper while unpacking
+///   the inner value, so `Span<Ws<i64>>` becomes `Span<i64>`. Call
+///   `into_inner()` first to drop the wrapper.
+/// - `Box<T>` is transparent: `Box<Ws<i64>>` unpacks to `i64` through Rust's
+///   auto-deref. A boxed target such as `Box<i64>` is not supported because it
+///   would overlap with the identity implementation; use
+///   `Box::new(value.unpack())` instead.
+/// - Types that implement [`Unpackable`] unpack to themselves.
+///
+/// # Relationship to `Into`
+///
+/// `Unpack` is not a replacement for [`Into`]. The natural conversion
+/// `impl<T> From<Ws<T>> for T` is rejected by the orphan rule, and elementwise
+/// impls for foreign containers such as `Vec` are impossible because both the
+/// trait and the type are foreign. `Unpack` is local and target-directed, which
+/// makes recursive container impls possible while keeping a controlled identity
+/// case through [`Unpackable`].
+///
+/// # Derived parsers
+///
+/// Deriving [`Parse`](crate::parse::Parse) uses `Unpack` automatically for
+/// `#[parse(from(ParserType))]` fields that do not provide an explicit mapper.
+/// Omit `from` when the field type is already the parser type, and pass an
+/// explicit mapper when you need a custom conversion.
 pub trait Unpack<T> {
     /// Unpacks `self` into `T`.
     fn unpack(self) -> T;
