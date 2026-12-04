@@ -143,7 +143,16 @@ macro_rules! parse_filtered {
                     Ok(($name(result), rest))
                 }
             }
-        )*
+
+          )*
+
+          impl<T> $crate::parse::Unpack<T> for $name<T>
+          {
+              #[inline]
+              fn unpack(self) -> T {
+                  self.0
+              }
+          }
     };
 }
 
@@ -200,6 +209,15 @@ mod tests {
     fn test_negative_error() {
         let result = Negative::<i32>::parse("5");
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_positive_unpack() {
+        use crate::parse::Unpack;
+        let (positive, rest) = Positive::<i32>::parse("5").unwrap();
+        assert_eq!(rest, "");
+        let value: i32 = positive.unpack();
+        assert_eq!(value, 5);
     }
 
     // string tests
