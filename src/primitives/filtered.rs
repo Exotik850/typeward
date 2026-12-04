@@ -25,13 +25,6 @@ macro_rules! filter_str {
             }
         }
 
-        impl<S: AsRef<str>> $crate::parse::Unpack<S> for $name<S> {
-            #[inline]
-            fn unpack(self) -> S {
-                self.value
-            }
-        }
-
         // partial eq impl to compare with &str
         impl<S: AsRef<str>, O: AsRef<str>> PartialEq<O> for $name<S> {
             fn eq(&self, other: &O) -> bool {
@@ -70,6 +63,16 @@ macro_rules! filter_str {
                     },
                     rest,
                 ))
+            }
+        }
+
+        impl<S, T> crate::parse::Unpack<T> for $name<S>
+        where
+            S: crate::parse::Unpack<T> + AsRef<str>,
+        {
+            #[inline]
+            fn unpack(self) -> T {
+                self.value.unpack()
             }
         }
 
