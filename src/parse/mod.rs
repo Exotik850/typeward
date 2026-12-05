@@ -1,4 +1,21 @@
 //! Parsing utilities and traits.
+//!
+//! # Unpacking parser output
+//!
+//! [`Unpack`] is re-exported from the [`unpackable`] crate. Typeward implements
+//! it for transparent combinators such as [`Ws`](crate::combinators::Ws),
+//! [`DelimitedExact`](crate::combinators::DelimitedExact),
+//! [`DelimNested`](crate::combinators::DelimNested), and
+//! [`And`](crate::combinators::And), and for collection combinators such as
+//! [`Many1`](crate::collections::Many1), [`Repeat`](crate::collections::Repeat),
+//! [`Separated`](crate::combinators::Separated), and
+//! [`Collect`](crate::collections::Collect).
+//! [`Span`](crate::combinators::Span) and [`Nested`] preserve their wrapper
+//! while unpacking the inner value.
+//!
+//! Most users do not call [`Unpack`] directly. Deriving [`Parse`] uses it
+//! automatically for `#[parse(from(ParserType))]` fields that do not provide an
+//! explicit mapper.
 
 mod complete;
 mod core;

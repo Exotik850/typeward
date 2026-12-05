@@ -666,6 +666,7 @@ dependencies = [
  "serde_json",
  "stable-pattern",
  "typeward-macros",
+ "unpackable",
 ]
 
 [[package]]

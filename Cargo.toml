@@ -14,6 +14,7 @@ pastey = "0.2"
 serde = { version = "1.0", features = ["derive"], optional = true }
 stable-pattern = { version = "0.1", default-features = false }
 typeward-macros = { path = "crates/typeward-macros", optional = true, version = "0.1"}
+unpackable = { path = "crates/unpackable", version = "0.1.0" }
 
 [dev-dependencies]
 criterion = "0.8"
