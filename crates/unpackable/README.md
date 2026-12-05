@@ -36,6 +36,10 @@ assert_eq!(value, 42);
   supported; use `Box::new(value.unpack())`.
 - `PhantomData<T>` unpacks to `()` and to itself.
 
+## `no_std`
+
+This crate is `#![no_std]` and only requires `alloc`.
+
 ## Why not `Into`?
 
 The natural conversion `impl<T> From<Wrapper<T>> for T` is rejected by the
