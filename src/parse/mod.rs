@@ -13,9 +13,9 @@
 //! [`Span`](crate::combinators::Span) and [`Nested`] preserve their wrapper
 //! while unpacking the inner value.
 //!
-//! Deriving [`Parse`] uses it automatically for `#[parse(from(ParserType))]` fields that 
+//! Deriving [`Parse`] uses it automatically for `#[parse(from(ParserType))]` fields that
 //! do not provide an explicit mapper.
-//! 
+//!
 //! It is recommended to implement [`Unpack`] for your own combinators and wrapper types, so that they can be used seamlessly with the derive macro.
 //! (derive support to be added in the future for implementing [`Unpack`] for your own types, but for now you can implement it manually).
 
