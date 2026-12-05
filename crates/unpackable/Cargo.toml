@@ -1,0 +1,14 @@
+[package]
+name = "unpackable"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Target-directed recursive unpacking for transparent wrapper types."
+repository = "https://github.com/Exotik850/typeward"
+keywords = ["unwrap", "newtype", "wrapper", "conversion", "no-std"]
+categories = ["rust-patterns", "no-std"]
+readme = "README.md"
+authors = ["@Exotik850"]
+
+[dependencies]
+pastey = "0.2"

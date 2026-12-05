@@ -1,7 +1,10 @@
 use std::marker::PhantomData;
 
 use crate::{
-    combinators::Delimited, error::ParseResult, parse::Parse, prelude::{And, WhitespaceStr},
+    combinators::Delimited,
+    error::ParseResult,
+    parse::Parse,
+    prelude::{And, WhitespaceStr},
 };
 
 /// A wrapper parser that ignores the output of `T`.

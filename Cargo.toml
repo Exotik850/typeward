@@ -1,11 +1,12 @@
 [package]
 name = "typeward"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2024"
 license = "MIT"
 description = "A type-driven parser combinator library for Rust."
 repository = "https://github.com/Exotik850/typeward"
 keywords = ["parser", "combinator", "type-driven", "rust"]
+authors = ["@Exotik850"]
 
 [dependencies]
 array-util = { version = "1.0", optional = true }
@@ -14,6 +15,7 @@ pastey = "0.2"
 serde = { version = "1.0", features = ["derive"], optional = true }
 stable-pattern = { version = "0.1", default-features = false }
 typeward-macros = { path = "crates/typeward-macros", optional = true, version = "0.1"}
+unpackable = { path = "crates/unpackable", version = "0.1.0" }
 
 [dev-dependencies]
 criterion = "0.8"
@@ -39,4 +41,4 @@ harness = false
 path = "benchmarks/hot_paths.rs"
 
 [workspace]
-members = ["crates/typeward-macros"]
+members = ["crates/typeward-macros", "crates/unpackable"]
