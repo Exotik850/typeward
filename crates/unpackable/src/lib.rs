@@ -1,11 +1,13 @@
 #![doc = include_str!("../README.md")]
 #![no_std]
 
+#[cfg(feature = "alloc")]
 extern crate alloc;
 
 #[cfg(test)]
 extern crate std;
 
+#[cfg(feature = "alloc")]
 use alloc::{borrow::Cow, string::String, vec::Vec};
 use core::marker::PhantomData;
 
@@ -78,8 +80,12 @@ impl<T: Unpackable> Unpack<T> for T {
 }
 
 macro_rules! impl_unpack_identity {
-    ($($ty:ty),+ $(,)?) => {
+    ($(
+      $(#[$attr:meta])*
+      $ty:ty
+    ),+ $(,)?) => {
         $(
+            $(#[$attr])*
             impl Unpackable for $ty {}
         )+
     };
@@ -89,7 +95,9 @@ impl_unpack_identity!(
     (),
     char,
     &str,
+    #[cfg(feature = "alloc")]
     String,
+    #[cfg(feature = "alloc")]
     Cow<'_, str>,
     bool,
     u8,
@@ -108,6 +116,7 @@ impl_unpack_identity!(
     f64,
 );
 
+#[cfg(feature = "alloc")]
 impl<T, U> Unpack<Vec<U>> for Vec<T>
 where
     T: Unpack<U>,
@@ -172,6 +181,7 @@ impl<T> Unpack<()> for PhantomData<T> {
 #[cfg(test)]
 mod tests {
     use super::Unpack;
+    #[cfg(feature = "alloc")]
     use alloc::{borrow::Cow, boxed::Box, string::String, vec, vec::Vec};
     use core::marker::PhantomData;
 
@@ -199,11 +209,14 @@ mod tests {
         let value: &str = Unpack::unpack("hello");
         assert_eq!(value, "hello");
 
-        let value: String = Unpack::unpack(String::from("hello"));
-        assert_eq!(value, "hello");
-
-        let value: Cow<'_, str> = Unpack::unpack(Cow::Borrowed("hello"));
-        assert_eq!(value.as_ref(), "hello");
+        #[cfg(feature = "alloc")]
+        {
+          let value: String = Unpack::unpack(String::from("hello"));
+          assert_eq!(value, "hello");
+  
+          let value: Cow<'_, str> = Unpack::unpack(Cow::Borrowed("hello"));
+          assert_eq!(value.as_ref(), "hello");
+        }
     }
 
     #[test]
@@ -225,6 +238,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "alloc")]
     fn vec_unpacks_wrapped_values() {
         let values: Vec<Wrapper<i64>> = vec![Wrapper(1), Wrapper(2)];
         let values: Vec<i64> = values.unpack();
@@ -239,6 +253,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "alloc")]
     fn box_unpacks_transparently() {
         let value: Box<Wrapper<i64>> = Box::new(Wrapper(7));
         let value: i64 = value.unpack();
