@@ -8,6 +8,7 @@ repository = "https://github.com/Exotik850/typeward"
 keywords = ["unwrap", "newtype", "wrapper", "conversion", "no-std"]
 categories = ["rust-patterns", "no-std"]
 readme = "README.md"
+authors = ["@Exotik850"]
 
 [dependencies]
 pastey = "0.2"
