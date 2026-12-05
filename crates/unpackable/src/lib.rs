@@ -211,11 +211,11 @@ mod tests {
 
         #[cfg(feature = "alloc")]
         {
-          let value: String = Unpack::unpack(String::from("hello"));
-          assert_eq!(value, "hello");
-  
-          let value: Cow<'_, str> = Unpack::unpack(Cow::Borrowed("hello"));
-          assert_eq!(value.as_ref(), "hello");
+            let value: String = Unpack::unpack(String::from("hello"));
+            assert_eq!(value, "hello");
+
+            let value: Cow<'_, str> = Unpack::unpack(Cow::Borrowed("hello"));
+            assert_eq!(value.as_ref(), "hello");
         }
     }
 
