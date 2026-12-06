@@ -210,11 +210,6 @@ impl<R, const N: usize> ReadInputStreamInput<'_, R, N>
 where
     R: Read,
 {
-    #[must_use]
-    pub(crate) const fn absolute_start(self) -> usize {
-        self.start
-    }
-
     fn with_start(self, start: usize) -> Self {
         Self {
             stream: self.stream,

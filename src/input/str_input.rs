@@ -79,6 +79,10 @@ impl<'a> Input<'a> for &'a str {
         let (matched, rest) = self.take_till_borrowed(predicate)?;
         Ok((Cow::Borrowed(matched), rest))
     }
+
+    fn take_till_str(self, needle: &str) -> ParseResult<(Cow<'a, str>, Self)> {
+        self.take_till(needle)
+    }
 }
 
 impl<'a> BorrowInput<'a> for &'a str {
