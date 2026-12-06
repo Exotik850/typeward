@@ -9,6 +9,10 @@ impl<'a> Input<'a> for &'a str {
         self.len()
     }
 
+    fn position(self) -> Option<usize> {
+        Some(self.as_ptr() as usize)
+    }
+
     fn trim_start(self) -> Self {
         self.trim_start()
     }
@@ -46,6 +50,12 @@ impl<'a> Input<'a> for &'a str {
 
     fn slice_to(self, end: Self) -> ParseResult<Self> {
         let consumed = shared::checked_consumed_len(self.len(), end.len(), "string")?;
+        let suffix = &self[consumed..];
+        if suffix.as_ptr() != end.as_ptr() || suffix.len() != end.len() {
+            return Err(ParseError::fatal(
+                "invalid input bounds while slicing string input",
+            ));
+        }
         Ok(&self[..consumed])
     }
 
@@ -68,6 +78,10 @@ impl<'a> Input<'a> for &'a str {
     {
         let (matched, rest) = self.take_till_borrowed(predicate)?;
         Ok((Cow::Borrowed(matched), rest))
+    }
+
+    fn take_till_str(self, needle: &str) -> ParseResult<(Cow<'a, str>, Self)> {
+        self.take_till(needle)
     }
 }
 

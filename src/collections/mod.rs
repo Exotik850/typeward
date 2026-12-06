@@ -18,7 +18,11 @@ pub(crate) fn ensure_progress<'a, I>(
 where
     I: Input<'a>,
 {
-    if before.input_len() == after.input_len() {
+    let progressed = match (before.position(), after.position()) {
+        (Some(before), Some(after)) => before != after,
+        _ => before.input_len() != after.input_len(),
+    };
+    if !progressed {
         return Err(crate::error::ParseError::custom(format!(
             "{combinator} parser matched without consuming input"
         )));

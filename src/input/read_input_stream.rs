@@ -10,11 +10,29 @@ use crate::error::{ParseError, ParseResult};
 /// A buffered streaming source that can produce copyable parse cursors.
 ///
 /// This type owns the underlying reader and a fixed-size replay window of `N`
-/// bytes. Call [`Self::as_input`]
-/// to obtain a lightweight, copyable input cursor suitable for parser execution.
+/// bytes. Call [`Self::as_input`] to obtain a lightweight, copyable input
+/// cursor suitable for parser execution.
 ///
 /// Matches produced from this input are always owned (`Cow::Owned`) so they do
-/// not outlive mutable stream buffering.
+/// not outlive mutable stream buffering. Use a replay window large enough for
+/// any backtracking your grammar performs; exceeding it produces a fatal error.
+///
+/// # Example
+///
+/// ```
+/// use std::io::Cursor;
+/// use typeward::input::ReadInputStream;
+/// use typeward::prelude::*;
+///
+/// let source = ReadInputStream::<_, 8>::new(Cursor::new("hello world"));
+/// let (value, rest): (String, _) =
+///     Parse::parse(source.as_input()).unwrap();
+///
+/// assert_eq!(value, "hello");
+/// let remaining: String = rest.take_while(|_: char| true)?.0.into_owned();
+/// assert_eq!(remaining, " world");
+/// # Ok::<(), typeward::error::ParseError>(())
+/// ```
 #[derive(Debug)]
 pub struct ReadInputStream<R, const N: usize> {
     reader: RefCell<R>,
@@ -145,7 +163,7 @@ where
         Ok(Some(self.buf.borrow()[absolute % N]))
     }
 
-    fn drain_to_end(&self, from: usize) -> ParseResult<Vec<u8>> {
+    fn collect_segment_bytes(&self, from: usize) -> ParseResult<Vec<u8>> {
         if from < self.window_start.get() {
             return Err(Self::replay_error());
         }
@@ -210,11 +228,6 @@ impl<R, const N: usize> ReadInputStreamInput<'_, R, N>
 where
     R: Read,
 {
-    #[must_use]
-    pub(crate) const fn absolute_start(self) -> usize {
-        self.start
-    }
-
     fn with_start(self, start: usize) -> Self {
         Self {
             stream: self.stream,
@@ -245,15 +258,11 @@ where
         }
     }
 
-    fn collect_segment_bytes(self) -> ParseResult<Vec<u8>> {
-        match self.end {
-            Some(end) => self.stream.collect_bounded(self.start, end),
-            None => self.stream.drain_to_end(self.start),
-        }
-    }
-
     fn collect_segment_text(self) -> ParseResult<String> {
-        let bytes = self.collect_segment_bytes()?;
+        let bytes = match self.end {
+            Some(end) => self.stream.collect_bounded(self.start, end)?,
+            None => self.stream.collect_segment_bytes(self.start)?,
+        };
         std::str::from_utf8(&bytes)
             .map(str::to_owned)
             .map_err(|err| ParseError::fatal(format!("invalid UTF-8 input: {err}")))
@@ -326,6 +335,25 @@ where
             .expect("validated UTF-8 character should exist");
         Ok(Some((ch, width)))
     }
+
+    fn starts_with_at(self, position: usize, needle: &str) -> ParseResult<bool> {
+        let needle = needle.as_bytes();
+        if let Some(end) = self.end
+            && position.saturating_add(needle.len()) > end
+        {
+            return Ok(false);
+        }
+
+        for (index, expected) in needle.iter().copied().enumerate() {
+            let absolute = position.saturating_add(index);
+            match self.stream.byte_at(absolute)? {
+                Some(found) if found == expected => {}
+                Some(_) | None => return Ok(false),
+            }
+        }
+
+        Ok(true)
+    }
 }
 
 impl<'a, R, const N: usize> Input<'a> for ReadInputStreamInput<'a, R, N>
@@ -344,38 +372,55 @@ where
         usize::MAX.saturating_sub(self.start)
     }
 
+    fn position(self) -> Option<usize> {
+        Some(self.start)
+    }
+
+    fn remaining_len(self) -> Option<usize> {
+        if let Some(end) = self.end {
+            return Some(end.saturating_sub(self.start));
+        }
+
+        if self.stream.eof.get() {
+            return Some(self.stream.loaded_end().saturating_sub(self.start));
+        }
+
+        None
+    }
+
     fn trim_start(self) -> Self {
+        self.try_trim_start().unwrap_or(self)
+    }
+
+    fn try_trim_start(self) -> ParseResult<Self> {
         if self.start < self.stream.window_start.get() {
-            return self;
+            return Err(ReadInputStream::<R, N>::replay_error());
         }
 
         let mut cursor = self.start;
 
         loop {
-            if let Some(end) = self.end
-                && cursor >= end
-            {
-                break;
-            }
-
-            match self.stream.byte_at(cursor) {
-                Ok(Some(byte)) if byte.is_ascii_whitespace() => cursor = cursor.saturating_add(1),
-                _ => break,
+            match self.next_char_at(cursor)? {
+                Some((ch, width)) if ch.is_whitespace() => {
+                    cursor = cursor.saturating_add(width);
+                }
+                Some(_) | None => break,
             }
         }
 
-        self.with_start(cursor)
+        Ok(self.with_start(cursor))
     }
 
     fn is_empty(self) -> bool {
+        self.try_is_empty().unwrap_or(false)
+    }
+
+    fn try_is_empty(self) -> ParseResult<bool> {
         if let Some(end) = self.end {
-            return self.start >= end;
+            return Ok(self.start >= end);
         }
 
-        match self.stream.byte_at(self.start) {
-            Ok(None) => true,
-            Ok(Some(_)) | Err(_) => false,
-        }
+        Ok(self.stream.byte_at(self.start)?.is_none())
     }
 
     fn display(self) -> Cow<'a, str> {
@@ -426,6 +471,13 @@ where
         if let Some(bound) = self.end
             && next > bound
         {
+            return Err(ParseError::fatal(
+                "invalid stream bounds while advancing input",
+            ));
+        }
+
+        // Advancing must not silently move past the end of the stream.
+        if bytes > 0 && !self.stream.ensure_loaded(next - 1)? {
             return Err(ParseError::fatal(
                 "invalid stream bounds while advancing input",
             ));
@@ -526,6 +578,12 @@ where
             return Err(ReadInputStream::<R, N>::replay_error());
         }
 
+        // A pattern that matches the empty string must not consume input one
+        // character at a time.
+        if predicate.strip_prefix_of("").is_some() {
+            return Ok((Cow::Owned(String::new()), self));
+        }
+
         let mut matched = String::new();
         let mut cursor = self.start;
 
@@ -559,6 +617,34 @@ where
             self.with_start(self.start.saturating_add(split)),
         ))
     }
+
+    fn take_till_str(self, needle: &str) -> ParseResult<(Cow<'a, str>, Self)> {
+        if self.start < self.stream.window_start.get() {
+            return Err(ReadInputStream::<R, N>::replay_error());
+        }
+
+        if needle.is_empty() {
+            return Ok((Cow::Owned(String::new()), self));
+        }
+
+        let mut matched = String::new();
+        let mut cursor = self.start;
+
+        loop {
+            if self.starts_with_at(cursor, needle)? {
+                return Ok((Cow::Owned(matched), self.with_start(cursor)));
+            }
+
+            let Some((ch, width)) = self.next_char_at(cursor)? else {
+                break;
+            };
+
+            matched.push(ch);
+            cursor = cursor.saturating_add(width);
+        }
+
+        Ok((Cow::Owned(matched), self.with_start(cursor)))
+    }
 }
 
 #[cfg(test)]
@@ -572,13 +658,14 @@ mod tests {
     use crate::prelude::NullChar;
     use crate::{
         input::Input,
-        parse::{parse_complete_input, parse_complete_input_spanned},
+        parse::{Parse, parse_complete_input, parse_complete_input_spanned},
         primitives::prelude::AlphaString,
     };
 
     crate::define_tokens! {
         macro HelloTokens in (self);
         hello => HelloToken,
+        | => PipeToken,
     }
 
     #[test]
@@ -592,6 +679,53 @@ mod tests {
         let preview = rest.display().into_owned();
         assert!(preview.starts_with('1'));
         assert!(preview.ends_with("..."));
+    }
+
+    #[test]
+    fn stream_take_while_stops_at_zero_width_pattern_matches() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"abc"));
+        let input = stream.as_input();
+
+        let (matched, rest) = input.take_while("").unwrap();
+        assert!(matched.is_empty());
+        assert_eq!(rest.position(), Some(0));
+    }
+
+    #[test]
+    fn stream_advance_rejects_positions_past_eof() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"abc"));
+        let input = stream.as_input();
+
+        let rest = input.advance(3).unwrap();
+        assert_eq!(rest.position(), Some(3));
+        assert!(rest.is_empty());
+
+        assert!(input.advance(4).is_err());
+    }
+
+    #[test]
+    fn stream_trim_start_skips_unicode_whitespace() {
+        let text = "\u{2003}\t abc";
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(text.as_bytes()));
+        let input = stream.as_input();
+
+        let trimmed = input.trim_start();
+        let (rest, _) = trimmed.take_while(|_: char| true).unwrap();
+        assert_eq!(&rest, "abc");
+    }
+
+    #[test]
+    fn stream_position_and_remaining_len_track_eof() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"abc"));
+        let input = stream.as_input();
+
+        assert_eq!(input.position(), Some(0));
+        assert_eq!(input.remaining_len(), None);
+
+        let (matched, rest) = input.take_while(|_: char| true).unwrap();
+        assert_eq!(&matched, "abc");
+        assert_eq!(rest.position(), Some(3));
+        assert_eq!(rest.remaining_len(), Some(0));
     }
 
     #[test]
@@ -632,6 +766,24 @@ mod tests {
         assert_eq!(result.inner, '\u{00E9}');
         assert_eq!(result.span.start, 0);
         assert_eq!(result.span.end, 2);
+    }
+
+    #[test]
+    fn stream_span_uses_offsets_at_eof() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"abc"));
+        let spanned =
+            parse_complete_input::<_, crate::combinators::Span<String>>(stream.as_input()).unwrap();
+
+        assert_eq!(spanned.inner, "abc");
+        assert_eq!(spanned.span, crate::error::SourceSpan::new(0, 3));
+    }
+
+    #[test]
+    fn stream_trailing_input_reports_point_span() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"hello!"));
+        let err = parse_complete_input::<_, HelloToken>(stream.as_input()).unwrap_err();
+
+        assert_eq!(err.span(), Some(crate::error::SourceSpan::point(5)));
     }
 
     #[test]
@@ -713,6 +865,81 @@ mod tests {
         .unwrap();
 
         assert_eq!(parsed.into_inner(), payload);
+    }
+
+    #[test]
+    fn stream_take_till_supports_char_and_string_patterns() {
+        let stream = ReadInputStream::<_, 8>::new(Cursor::new(b"abc123"));
+        let (matched, rest) = stream.as_input().take_till(char::is_numeric).unwrap();
+        assert_eq!(&matched, "abc");
+        assert_eq!(rest.position(), Some(3));
+
+        let stream = ReadInputStream::<_, 8>::new(Cursor::new(b"abcd"));
+        let (matched, rest) = stream.as_input().take_till("bc").unwrap();
+        assert_eq!(&matched, "a");
+        assert_eq!(rest.position(), Some(1));
+    }
+
+    #[test]
+    fn stream_take_till_stops_at_zero_width_pattern_matches() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"abc"));
+        let input = stream.as_input();
+
+        let (matched, rest) = input.take_till("").unwrap();
+        assert!(matched.is_empty());
+        assert_eq!(rest.position(), Some(0));
+    }
+
+    #[test]
+    fn stream_take_till_does_not_drain_past_the_delimiter() {
+        let payload = format!("abc|{}", "x".repeat(1024));
+        let calls = Rc::new(Cell::new(0));
+        let reader = CountingReader::new(payload.into_bytes(), Rc::clone(&calls));
+        let stream = ReadInputStream::<_, 8>::new(reader);
+
+        let (parsed, rest) =
+            crate::primitives::str::TakeTillToken::<PipeToken, String>::parse(stream.as_input())
+                .unwrap();
+
+        assert_eq!(parsed.into_inner(), "abc");
+        assert!(rest.display().into_owned().starts_with('|'));
+        assert!(
+            calls.get() <= 4,
+            "expected bounded stream reads, got {} read calls",
+            calls.get()
+        );
+    }
+
+    #[derive(Debug)]
+    struct FailingReader;
+
+    impl Read for FailingReader {
+        fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("boom"))
+        }
+    }
+
+    #[test]
+    fn stream_try_is_empty_propagates_read_errors() {
+        let stream = ReadInputStream::<_, 4>::new(FailingReader);
+        let err = stream.as_input().try_is_empty().unwrap_err();
+        assert!(err.is_fatal());
+        assert!(err.to_string().contains("stream read error"));
+    }
+
+    #[test]
+    fn stream_try_trim_start_propagates_read_errors() {
+        let stream = ReadInputStream::<_, 4>::new(FailingReader);
+        let err = stream.as_input().try_trim_start().unwrap_err();
+        assert!(err.is_fatal());
+        assert!(err.to_string().contains("stream read error"));
+    }
+
+    #[test]
+    fn stream_whitespace_parser_propagates_read_errors() {
+        let stream = ReadInputStream::<_, 4>::new(FailingReader);
+        let err = crate::combinators::Ws::<char>::parse(stream.as_input()).unwrap_err();
+        assert!(err.is_fatal());
     }
 
     struct CountingReader {

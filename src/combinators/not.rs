@@ -85,7 +85,7 @@ mod tests {
 
     #[test]
     fn test_not_propagates_fatal_lookahead_errors() {
-        type Parser<'a> = Not<i64, crate::primitives::basic::Rest<&'a [u8]>>;
+        type Parser<'a> = Not<char, crate::primitives::basic::Rest<&'a [u8]>>;
 
         let bytes: &[u8] = &[0xFF, b'a'];
         let err = Parser::parse(bytes).unwrap_err();

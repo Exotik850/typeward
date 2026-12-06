@@ -1,6 +1,7 @@
 use crate::{
     combinators::separated::Separated0,
     error::{ParseError, ParseResult, SourceSpan},
+    input::Input,
     literals::{LBrace, LBracket, LParen, RBrace, RBracket, RParen},
     parse::{Parse, ParseOffsetInput, current_parse_offset},
     token::Token,
@@ -72,6 +73,16 @@ const fn equal(left: &[u8], right: &[u8]) -> bool {
     true
 }
 
+fn distance_between<'a, I>(start: I, end: I) -> usize
+where
+    I: Input<'a>,
+{
+    match (start.position(), end.position()) {
+        (Some(start), Some(end)) => end.saturating_sub(start),
+        _ => start.input_len().saturating_sub(end.input_len()),
+    }
+}
+
 impl<'a, I, Left, Right, Inner> Parse<'a, I> for DelimNested<Left, Right, Inner>
 where
     I: ParseOffsetInput<'a>,
@@ -100,8 +111,8 @@ where
             let next_right = cursor.find(Right::TEXT)?;
 
             if let (Some(left_at), Some(right_at)) = (next_left, next_right) {
-                let left_dist = cursor.input_len() - left_at.input_len();
-                let right_dist = cursor.input_len() - right_at.input_len();
+                let left_dist = distance_between(cursor, left_at);
+                let right_dist = distance_between(cursor, right_at);
 
                 if left_dist < right_dist
                     || (left_dist == right_dist && Left::TEXT.len() > Right::TEXT.len())
@@ -152,11 +163,14 @@ where
 
         let inner_input = inner_start.slice_to(close_start)?;
         let (inner, inner_rest) = Inner::parse_with_context(inner_input, context)?;
-        let inner_rest = inner_rest.trim_start();
+        let inner_rest = inner_rest.try_trim_start()?;
 
-        if !inner_rest.is_empty() {
+        if !inner_rest.try_is_empty()? {
             let start = current_parse_offset(context, inner_rest);
-            let span = SourceSpan::new(start, start.saturating_add(inner_rest.input_len()));
+            let end = inner_rest
+                .remaining_len()
+                .map_or(start, |len| start.saturating_add(len));
+            let span = SourceSpan::new(start, end);
             let preview = crate::error::preview_input(
                 inner_rest.display().as_ref(),
                 crate::error::DEFAULT_INPUT_PREVIEW,

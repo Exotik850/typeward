@@ -30,12 +30,15 @@ where
     let mut context = ParseOffsetContext::new();
     with_parse_offset_scope(&mut context, input, |context| {
         let (result, remaining) = T::parse_with_context(input, context)?;
-        let remaining = remaining.trim_start();
-        if remaining.is_empty() {
+        let remaining = remaining.try_trim_start()?;
+        if remaining.try_is_empty()? {
             Ok(result)
         } else {
             let start = current_parse_offset(context, remaining);
-            let span = crate::error::SourceSpan::new(start, start + remaining.input_len());
+            let end = remaining
+                .remaining_len()
+                .map_or(start, |len| start.saturating_add(len));
+            let span = crate::error::SourceSpan::new(start, end);
             let preview = crate::error::preview_input(
                 remaining.display().as_ref(),
                 crate::error::DEFAULT_INPUT_PREVIEW,

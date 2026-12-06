@@ -1,5 +1,5 @@
 use crate::error::{ParseError, ParseResult, SourceSpan};
-use crate::input::{Input, ReadInput, ReadInputStreamInput};
+use crate::input::Input;
 use std::borrow::Cow;
 use std::cmp::Reverse;
 
@@ -45,15 +45,29 @@ impl ParseOffsetAnchor {
 
 /// Input support required for offset tracking through parse context.
 ///
-/// This trait lives outside of [`Input`] so parser position tracking remains an
-/// opt-in concern managed by parse orchestration.
+/// Every [`Input`] implements this trait automatically using
+/// [`Input::position`] and [`Input::remaining_len`]. There is no need to
+/// implement it manually; override position tracking on the input itself.
 pub trait ParseOffsetInput<'a>: Input<'a> {
     /// Returns an anchor describing the current input view.
-    fn parse_offset_anchor(self) -> ParseOffsetAnchor;
+    fn parse_offset_anchor(self) -> ParseOffsetAnchor {
+        ParseOffsetAnchor::new(
+            self.position().unwrap_or(0),
+            self.remaining_len().unwrap_or_else(|| self.input_len()),
+        )
+    }
 
     /// Returns the absolute offset from a root anchor when this input is inside it.
-    fn parse_offset_from(self, root: ParseOffsetAnchor) -> Option<usize>;
+    fn parse_offset_from(self, root: ParseOffsetAnchor) -> Option<usize> {
+        byte_offset_from(
+            self.position()?,
+            self.remaining_len().unwrap_or_else(|| self.input_len()),
+            root,
+        )
+    }
 }
+
+impl<'a, I> ParseOffsetInput<'a> for I where I: Input<'a> {}
 
 /// Parse-scoped offset context passed through parse calls.
 ///
@@ -218,53 +232,6 @@ fn byte_offset_from(start: usize, len: usize, root: ParseOffsetAnchor) -> Option
     }
 
     Some(start.saturating_sub(root.start))
-}
-
-impl<'a> ParseOffsetInput<'a> for &'a str {
-    fn parse_offset_anchor(self) -> ParseOffsetAnchor {
-        ParseOffsetAnchor::new(self.as_ptr() as usize, self.len())
-    }
-
-    fn parse_offset_from(self, root: ParseOffsetAnchor) -> Option<usize> {
-        byte_offset_from(self.as_ptr() as usize, self.len(), root)
-    }
-}
-
-impl<'a> ParseOffsetInput<'a> for &'a [u8] {
-    fn parse_offset_anchor(self) -> ParseOffsetAnchor {
-        ParseOffsetAnchor::new(self.as_ptr() as usize, self.len())
-    }
-
-    fn parse_offset_from(self, root: ParseOffsetAnchor) -> Option<usize> {
-        byte_offset_from(self.as_ptr() as usize, self.len(), root)
-    }
-}
-
-impl<'a> ParseOffsetInput<'a> for ReadInput<'a> {
-    fn parse_offset_anchor(self) -> ParseOffsetAnchor {
-        ParseOffsetAnchor::new(self.as_bytes().as_ptr() as usize, self.as_bytes().len())
-    }
-
-    fn parse_offset_from(self, root: ParseOffsetAnchor) -> Option<usize> {
-        byte_offset_from(
-            self.as_bytes().as_ptr() as usize,
-            self.as_bytes().len(),
-            root,
-        )
-    }
-}
-
-impl<'a, R, const N: usize> ParseOffsetInput<'a> for ReadInputStreamInput<'a, R, N>
-where
-    R: std::io::Read,
-{
-    fn parse_offset_anchor(self) -> ParseOffsetAnchor {
-        ParseOffsetAnchor::new(self.absolute_start(), self.input_len())
-    }
-
-    fn parse_offset_from(self, root: ParseOffsetAnchor) -> Option<usize> {
-        byte_offset_from(self.absolute_start(), self.input_len(), root)
-    }
 }
 
 #[cfg(test)]

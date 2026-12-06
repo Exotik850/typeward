@@ -21,7 +21,7 @@ This crate is an alternative to `nom` for creating structs that can be parsed by
 
 ```toml
 [dependencies]
-typeward = "0.5"
+typeward = "0.6"
 ```
 
 The `macros` feature (enabled by default) provides the `#[derive(Parse)]` macro. Disable it with `default-features = false` if you only need the combinator library.
@@ -47,6 +47,7 @@ use typeward::prelude::*;
 - Plain `Input` supports owned parse outputs like `String`.
 - Built-in buffered inputs (`&str`, `&[u8]`, `ReadInput`) implement both traits.
 - Streaming inputs can implement `Input` only, which naturally restricts parsing to owned output types.
+- Custom input types only need `input_len`, `display`, `take_char`, and `slice_to`; override `position` to get accurate spans.
 
 ## Building Parsers with Types
 

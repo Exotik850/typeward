@@ -111,15 +111,20 @@ where
 {
     #[inline]
     fn parse_with_context(
-        mut input: I,
+        input: I,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
-        let (_first, next_input) = T::parse_with_context(input, context)?;
-        input = next_input;
-        while let Ok((_, next_input)) = T::parse_with_context(input, context) {
-            input = next_input;
+        let (_, mut rest) = T::parse_with_context(input, context)?;
+        crate::collections::ensure_progress(input, rest, "IgnoreMany1")?;
+        for res in super::iter::iter::<I, T>(rest, context, "IgnoreMany1") {
+            let (_, next_input) = match res {
+                Ok((_, next_input)) => ((), next_input),
+                Err(err) if err.is_fatal() => return Err(err),
+                Err(_) => break,
+            };
+            rest = next_input;
         }
-        Ok((Self::new(), input))
+        Ok((Self::new(), rest))
     }
 }
 
@@ -159,15 +164,22 @@ where
 {
     #[inline]
     fn parse_with_context(
-        mut input: I,
+        input: I,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
         let mut count = 0;
-        while let Ok((_, next_input)) = T::parse_with_context(input, context) {
-            input = next_input;
-            count += 1;
+        let mut rest = input;
+        for res in super::iter::iter::<I, T>(input, context, "Count") {
+            match res {
+                Ok((_, next_input)) => {
+                    count += 1;
+                    rest = next_input;
+                }
+                Err(err) if err.is_fatal() => return Err(err),
+                Err(_) => break,
+            }
         }
-        Ok((Self::new(count), input))
+        Ok((Self::new(count), rest))
     }
 }
 
@@ -212,6 +224,32 @@ mod tests {
         let input = "b";
         let result = IgnoreMany1::<aChar>::parse(input);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn ignore_many1_rejects_non_consuming_parser() {
+        let result = IgnoreMany1::<()>::parse("abc");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn ignore_many1_propagates_fatal_errors() {
+        let bytes: &[u8] = &[0xFF];
+        let err = IgnoreMany1::<char>::parse(bytes).unwrap_err();
+        assert!(err.is_fatal());
+    }
+
+    #[test]
+    fn count_rejects_non_consuming_parser() {
+        let result = Count::<()>::parse("abc");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn count_propagates_fatal_errors() {
+        let bytes: &[u8] = &[0xFF];
+        let err = Count::<char>::parse(bytes).unwrap_err();
+        assert!(err.is_fatal());
     }
 
     #[test]

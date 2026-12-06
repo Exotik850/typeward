@@ -9,11 +9,12 @@ impl<'a> Input<'a> for &'a [u8] {
         self.len()
     }
 
+    fn position(self) -> Option<usize> {
+        Some(self.as_ptr() as usize)
+    }
+
     fn trim_start(self) -> Self {
-        let start = self
-            .iter()
-            .position(|byte| !byte.is_ascii_whitespace())
-            .unwrap_or(self.len());
+        let start = shared::trim_start_utf8_len(self);
         &self[start..]
     }
 
@@ -40,19 +41,23 @@ impl<'a> Input<'a> for &'a [u8] {
     }
 
     fn find(self, needle: &str) -> ParseResult<Option<Self>> {
-        let s = shared::utf8(self)?;
+        let s = shared::valid_utf8_prefix(self);
         Ok(s.find(needle).map(|idx| &self[idx..]))
     }
 
     fn slice_to(self, end: Self) -> ParseResult<Self> {
         let consumed = shared::checked_consumed_len(self.len(), end.len(), "byte")?;
+        let suffix = &self[consumed..];
+        if suffix.as_ptr() != end.as_ptr() || suffix.len() != end.len() {
+            return Err(ParseError::fatal(
+                "invalid input bounds while slicing byte input",
+            ));
+        }
         Ok(&self[..consumed])
     }
 
     fn take_char(self) -> ParseResult<Option<(char, Self)>> {
-        let s = shared::utf8(self)?;
-        let mut chars = s.chars();
-        Ok(chars.next().map(|ch| (ch, &self[ch.len_utf8()..])))
+        Ok(shared::take_char_prefix(self)?.map(|(ch, width)| (ch, &self[width..])))
     }
 
     fn take_while<P>(self, predicate: P) -> ParseResult<(Cow<'a, str>, Self)>
@@ -70,6 +75,10 @@ impl<'a> Input<'a> for &'a [u8] {
         let (matched, rest) = self.take_till_borrowed(predicate)?;
         Ok((Cow::Borrowed(matched), rest))
     }
+
+    fn take_till_str(self, needle: &str) -> ParseResult<(Cow<'a, str>, Self)> {
+        self.take_till(needle)
+    }
 }
 
 impl<'a> BorrowInput<'a> for &'a [u8] {
@@ -77,7 +86,7 @@ impl<'a> BorrowInput<'a> for &'a [u8] {
     where
         P: for<'b> Pattern<'b> + Copy,
     {
-        let s = shared::utf8(self)?;
+        let s = shared::valid_utf8_prefix(self);
         let idx = shared::take_while_prefix_len(s, predicate);
         Ok((&s[..idx], &self[idx..]))
     }
@@ -86,7 +95,7 @@ impl<'a> BorrowInput<'a> for &'a [u8] {
     where
         P: for<'b> Pattern<'b> + Copy,
     {
-        let s = shared::utf8(self)?;
+        let s = shared::valid_utf8_prefix(self);
         let (matched, rest) = shared::split_take_till(s, predicate);
         Ok((matched, rest.as_bytes()))
     }

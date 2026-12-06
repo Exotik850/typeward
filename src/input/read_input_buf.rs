@@ -138,12 +138,12 @@ impl<'a> Input<'a> for ReadInput<'a> {
         self.bytes.len()
     }
 
+    fn position(self) -> Option<usize> {
+        Some(self.bytes.as_ptr() as usize)
+    }
+
     fn trim_start(self) -> Self {
-        let start = self
-            .bytes
-            .iter()
-            .position(|byte| !byte.is_ascii_whitespace())
-            .unwrap_or(self.bytes.len());
+        let start = shared::trim_start_utf8_len(self.bytes);
         Self::new(&self.bytes[start..])
     }
 
@@ -170,21 +170,24 @@ impl<'a> Input<'a> for ReadInput<'a> {
     }
 
     fn find(self, needle: &str) -> ParseResult<Option<Self>> {
-        let s = shared::utf8(self.bytes)?;
+        let s = shared::valid_utf8_prefix(self.bytes);
         Ok(s.find(needle).map(|idx| Self::new(&self.bytes[idx..])))
     }
 
     fn slice_to(self, end: Self) -> ParseResult<Self> {
         let consumed = shared::checked_consumed_len(self.bytes.len(), end.bytes.len(), "read")?;
+        let suffix = &self.bytes[consumed..];
+        if suffix.as_ptr() != end.bytes.as_ptr() || suffix.len() != end.bytes.len() {
+            return Err(crate::error::ParseError::fatal(
+                "invalid input bounds while slicing read input",
+            ));
+        }
         Ok(Self::new(&self.bytes[..consumed]))
     }
 
     fn take_char(self) -> ParseResult<Option<(char, Self)>> {
-        let s = shared::utf8(self.bytes)?;
-        let mut chars = s.chars();
-        Ok(chars
-            .next()
-            .map(|ch| (ch, Self::new(&self.bytes[ch.len_utf8()..]))))
+        Ok(shared::take_char_prefix(self.bytes)?
+            .map(|(ch, width)| (ch, Self::new(&self.bytes[width..]))))
     }
 
     fn take_while<P>(self, predicate: P) -> ParseResult<(Cow<'a, str>, Self)>
@@ -202,6 +205,10 @@ impl<'a> Input<'a> for ReadInput<'a> {
         let (matched, rest) = self.take_till_borrowed(predicate)?;
         Ok((Cow::Borrowed(matched), rest))
     }
+
+    fn take_till_str(self, needle: &str) -> ParseResult<(Cow<'a, str>, Self)> {
+        self.take_till(needle)
+    }
 }
 
 impl<'a> BorrowInput<'a> for ReadInput<'a> {
@@ -209,7 +216,7 @@ impl<'a> BorrowInput<'a> for ReadInput<'a> {
     where
         P: for<'b> Pattern<'b> + Copy,
     {
-        let s = shared::utf8(self.bytes)?;
+        let s = shared::valid_utf8_prefix(self.bytes);
         let idx = shared::take_while_prefix_len(s, predicate);
         Ok((&s[..idx], Self::new(&self.bytes[idx..])))
     }
@@ -218,7 +225,7 @@ impl<'a> BorrowInput<'a> for ReadInput<'a> {
     where
         P: for<'b> Pattern<'b> + Copy,
     {
-        let s = shared::utf8(self.bytes)?;
+        let s = shared::valid_utf8_prefix(self.bytes);
         let (matched, rest) = shared::split_take_till(s, predicate);
         let split = self.bytes.len() - rest.len();
         Ok((matched, Self::new(&self.bytes[split..])))

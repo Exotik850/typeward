@@ -80,8 +80,13 @@ where
 
             match P::parse_with_context(input, context) {
                 Ok((parsed, rest)) => {
-                    let consumed = input.input_len().saturating_sub(rest.input_len());
-                    let span = SourceSpan::from_start_len(start, consumed);
+                    let end = current_parse_offset(context, rest);
+                    let span = if end >= start {
+                        SourceSpan::new(start, end)
+                    } else {
+                        let consumed = input.input_len().saturating_sub(rest.input_len());
+                        SourceSpan::from_start_len(start, consumed)
+                    };
                     Ok((Self::new(parsed, span), rest))
                 }
                 Err(err) => Err(err.with_span(start)),

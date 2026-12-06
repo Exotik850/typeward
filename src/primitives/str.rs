@@ -16,7 +16,7 @@ where
         input: I,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
-        if input.is_empty() {
+        if input.try_is_empty()? {
             let start = current_parse_offset(context, input);
             return Err(
                 crate::error::ParseError::custom("expected string, found end of input")
@@ -50,7 +50,7 @@ where
         input: I,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
-        if input.is_empty() {
+        if input.try_is_empty()? {
             let start = current_parse_offset(context, input);
             return Err(
                 crate::error::ParseError::custom("expected string, found end of input")
@@ -146,7 +146,7 @@ where
         input: I,
         _context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
-        let (value, rest) = input.take_till(T::TEXT)?;
+        let (value, rest) = input.take_till_str(T::TEXT)?;
         Ok((
             Self {
                 value: S::from_input_str(value)?,
@@ -166,8 +166,6 @@ pub type TakeTillTokenString<T> = TakeTillToken<T, String>;
 
 #[cfg(test)]
 mod tests {
-    use stable_pattern::Searcher;
-
     use crate::literals::Comma;
     use crate::primitives::prelude::AlphaString;
 
@@ -196,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn test_borrowed_str_parse_requires_borrow_input() {
+    fn test_owned_parser_supports_minimal_custom_input() {
         #[derive(Clone, Copy)]
         struct StreamingStub<'a>(&'a str);
 
@@ -205,43 +203,12 @@ mod tests {
                 self.0.len()
             }
 
-            fn trim_start(self) -> Self {
-                Self(self.0.trim_start())
-            }
-
-            fn is_empty(self) -> bool {
-                self.0.is_empty()
+            fn position(self) -> Option<usize> {
+                Some(self.0.as_ptr() as usize)
             }
 
             fn display(self) -> Cow<'a, str> {
                 self.0.into()
-            }
-
-            fn strip_prefix(self, prefix: &str) -> ParseResult<Option<Self>> {
-                Ok(self.0.strip_prefix(prefix).map(Self))
-            }
-
-            fn advance(self, bytes: usize) -> ParseResult<Self> {
-                if bytes > self.0.len() {
-                    return Err(crate::error::ParseError::custom("invalid input bounds"));
-                }
-                if !self.0.is_char_boundary(bytes) {
-                    return Err(crate::error::ParseError::custom("invalid UTF-8 boundary"));
-                }
-
-                Ok(Self(&self.0[bytes..]))
-            }
-
-            fn find(self, needle: &str) -> ParseResult<Option<Self>> {
-                Ok(self.0.find(needle).map(|idx| Self(&self.0[idx..])))
-            }
-
-            fn slice_to(self, end: Self) -> ParseResult<Self> {
-                if end.0.len() > self.0.len() {
-                    return Err(crate::error::ParseError::custom("invalid input bounds"));
-                }
-                let consumed = self.0.len() - end.0.len();
-                Ok(Self(&self.0[..consumed]))
             }
 
             fn take_char(self) -> ParseResult<Option<(char, Self)>> {
@@ -249,50 +216,35 @@ mod tests {
                 Ok(chars.next().map(|ch| (ch, Self(chars.as_str()))))
             }
 
-            fn take_while<P>(self, predicate: P) -> ParseResult<(Cow<'a, str>, Self)>
-            where
-                P: for<'b> stable_pattern::Pattern<'b> + Copy,
-            {
-                let mut idx = 0;
-                while let Some(rest) = predicate.strip_prefix_of(&self.0[idx..]) {
-                    idx += self.0[idx..].len() - rest.len();
-                }
-                let matched = self.0[..idx].to_owned();
-                Ok((Cow::Owned(matched), Self(&self.0[idx..])))
-            }
-
-            fn take_till<P>(self, predicate: P) -> ParseResult<(Cow<'a, str>, Self)>
-            where
-                P: for<'b> stable_pattern::Pattern<'b> + Copy,
-            {
-                let idx = predicate
-                    .into_searcher(self.0)
-                    .next_match()
-                    .map_or(self.0.len(), |(start, _)| start);
-                let matched = self.0[..idx].to_owned();
-                Ok((Cow::Owned(matched), Self(&self.0[idx..])))
-            }
-        }
-
-        impl<'a> crate::parse::ParseOffsetInput<'a> for StreamingStub<'a> {
-            fn parse_offset_anchor(self) -> crate::parse::ParseOffsetAnchor {
-                crate::parse::ParseOffsetAnchor::new(self.0.as_ptr() as usize, self.0.len())
-            }
-
-            fn parse_offset_from(self, root: crate::parse::ParseOffsetAnchor) -> Option<usize> {
-                let start = self.0.as_ptr() as usize;
-                let end = start.saturating_add(self.0.len());
-
-                if start < root.start() || end > root.end() {
-                    return None;
-                }
-
-                Some(start.saturating_sub(root.start()))
+            fn slice_to(self, end: Self) -> ParseResult<Self> {
+                let consumed = self
+                    .0
+                    .len()
+                    .checked_sub(end.0.len())
+                    .ok_or_else(|| crate::error::ParseError::custom("invalid input bounds"))?;
+                Ok(Self(&self.0[..consumed]))
             }
         }
 
         let (parsed, rest) = String::parse(StreamingStub("hello world")).unwrap();
         assert_eq!(parsed, "hello");
         assert_eq!(rest.0, " world");
+
+        // The default implementations should cover the rest of the input API.
+        let (matched, rest) = StreamingStub("  abcXYZdef").take_till_str("XYZ").unwrap();
+        assert_eq!(matched, "  abc");
+        assert_eq!(rest.0, "XYZdef");
+
+        assert_eq!(StreamingStub("  value").trim_start().0, "value");
+        assert!(StreamingStub("").is_empty());
+        assert_eq!(
+            StreamingStub("abcdef").find("cd").unwrap().unwrap().0,
+            "cdef"
+        );
+
+        // Offset tracking also works without a manual ParseOffsetInput impl.
+        let spanned =
+            crate::parse::parse_complete_input_spanned::<_, char>(StreamingStub("a")).unwrap();
+        assert_eq!(spanned.span, crate::error::SourceSpan::new(0, 1));
     }
 }

@@ -68,7 +68,7 @@ where
         let (value, remaining) = A::parse_with_context(input, context)?;
         let parsed = input.slice_to(remaining)?;
         let (_, parsed_remaining) = B::parse_with_context(parsed, context)?;
-        if !parsed_remaining.is_empty() {
+        if !parsed_remaining.try_is_empty()? {
             return Err(ParseError::custom(
                 "AndIs validator parser did not consume the full parsed segment",
             ));

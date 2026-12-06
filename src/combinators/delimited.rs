@@ -129,10 +129,10 @@ where
         input: In,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, In)> {
-        let (start, remaining) = S::parse_with_context(input.trim_start(), context)?;
-        let remaining = remaining.trim_start();
+        let (start, remaining) = S::parse_with_context(input.try_trim_start()?, context)?;
+        let remaining = remaining.try_trim_start()?;
         let (inner, remaining) = I::parse_with_context(remaining, context)?;
-        let remaining = remaining.trim_start();
+        let remaining = remaining.try_trim_start()?;
         let (end, remaining) = E::parse_with_context(remaining, context)?;
 
         Ok((Delimited { start, end, inner }, remaining))
