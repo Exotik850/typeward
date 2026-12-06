@@ -25,10 +25,16 @@
 pub trait Token: Copy + Default + 'static {
     /// The literal text this token matches against input.
     const TEXT: &'static str;
+}
 
+/// A dyn-compatible trait for [`Token`] that allows for dynamic dispatch and type erasure.
+pub trait DynToken {
     /// Returns the text of this token.
+    fn text(&self) -> &'static str;
+}
+impl<T: Token> DynToken for T {
     fn text(&self) -> &'static str {
-        Self::TEXT
+        T::TEXT
     }
 }
 
@@ -237,7 +243,7 @@ extern crate self as zst_tokens;
 
 #[cfg(test)]
 mod tests {
-    use super::Token;
+    use super::{Token, DynToken};
 
     define_tokens! {
       macro tok in (::zst_tokens::tests);
