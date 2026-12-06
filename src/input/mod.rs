@@ -28,6 +28,10 @@ use stable_pattern::Pattern;
 /// - [`ReadInput`] for read-backed byte buffers
 pub trait Input<'a>: Copy + Sized {
     /// Returns the number of remaining units in the input.
+    ///
+    /// Streaming inputs may return a sentinel lower bound until their end is
+    /// known. Prefer [`Self::remaining_len`] when an exact length or `None` is
+    /// required.
     fn input_len(self) -> usize;
 
     /// Returns a stable absolute position for this input when one is available.
