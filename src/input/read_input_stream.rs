@@ -387,14 +387,10 @@ where
         let mut cursor = self.start;
 
         loop {
-            if let Some(end) = self.end
-                && cursor >= end
-            {
-                break;
-            }
-
-            match self.stream.byte_at(cursor) {
-                Ok(Some(byte)) if byte.is_ascii_whitespace() => cursor = cursor.saturating_add(1),
+            match self.next_char_at(cursor) {
+                Ok(Some((ch, width))) if ch.is_whitespace() => {
+                    cursor = cursor.saturating_add(width);
+                }
                 _ => break,
             }
         }
@@ -656,6 +652,17 @@ mod tests {
         let preview = rest.display().into_owned();
         assert!(preview.starts_with('1'));
         assert!(preview.ends_with("..."));
+    }
+
+    #[test]
+    fn stream_trim_start_skips_unicode_whitespace() {
+        let text = "\u{2003}\t abc";
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(text.as_bytes()));
+        let input = stream.as_input();
+
+        let trimmed = input.trim_start();
+        let (rest, _) = trimmed.take_while(|_: char| true).unwrap();
+        assert_eq!(&rest, "abc");
     }
 
     #[test]

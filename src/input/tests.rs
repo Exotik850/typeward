@@ -94,6 +94,27 @@ fn take_char1_reports_end_of_input() {
 }
 
 #[test]
+fn trim_start_uses_unicode_whitespace_for_all_text_inputs() {
+    let text = "\u{2003}\t abc";
+    assert_eq!(text.trim_start(), "abc");
+
+    let bytes = text.as_bytes();
+    assert_eq!(bytes.trim_start(), b"abc");
+
+    let input = ReadInput::new(bytes);
+    assert_eq!(input.trim_start().as_bytes(), b"abc");
+}
+
+#[test]
+fn trim_start_leaves_invalid_byte_prefix_untouched() {
+    let bytes: &[u8] = &[0xFF, b' '];
+    assert_eq!(bytes.trim_start(), bytes);
+
+    let input = ReadInput::new(bytes);
+    assert_eq!(input.trim_start().as_bytes(), bytes);
+}
+
+#[test]
 fn position_tracks_suffixes() {
     let input = "abcdef";
     let rest = &input[3..];

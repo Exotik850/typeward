@@ -35,6 +35,17 @@ where
     idx
 }
 
+pub(super) fn trim_start_utf8_len(bytes: &[u8]) -> usize {
+    let valid_len = match std::str::from_utf8(bytes) {
+        Ok(_) => bytes.len(),
+        Err(err) => err.valid_up_to(),
+    };
+
+    let valid = std::str::from_utf8(&bytes[..valid_len])
+        .expect("the valid_up_to prefix should be valid UTF-8");
+    valid.len() - valid.trim_start().len()
+}
+
 pub(super) fn split_take_till<'a, P>(input: &'a str, predicate: P) -> (&'a str, &'a str)
 where
     P: for<'b> Pattern<'b> + Copy,

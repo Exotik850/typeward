@@ -143,11 +143,7 @@ impl<'a> Input<'a> for ReadInput<'a> {
     }
 
     fn trim_start(self) -> Self {
-        let start = self
-            .bytes
-            .iter()
-            .position(|byte| !byte.is_ascii_whitespace())
-            .unwrap_or(self.bytes.len());
+        let start = shared::trim_start_utf8_len(self.bytes);
         Self::new(&self.bytes[start..])
     }
 

@@ -14,10 +14,7 @@ impl<'a> Input<'a> for &'a [u8] {
     }
 
     fn trim_start(self) -> Self {
-        let start = self
-            .iter()
-            .position(|byte| !byte.is_ascii_whitespace())
-            .unwrap_or(self.len());
+        let start = shared::trim_start_utf8_len(self);
         &self[start..]
     }
 
