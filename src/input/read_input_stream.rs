@@ -665,6 +665,24 @@ mod tests {
     }
 
     #[test]
+    fn stream_span_uses_offsets_at_eof() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"abc"));
+        let spanned =
+            parse_complete_input::<_, crate::combinators::Span<String>>(stream.as_input()).unwrap();
+
+        assert_eq!(spanned.inner, "abc");
+        assert_eq!(spanned.span, crate::error::SourceSpan::new(0, 3));
+    }
+
+    #[test]
+    fn stream_trailing_input_reports_point_span() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"hello!"));
+        let err = parse_complete_input::<_, HelloToken>(stream.as_input()).unwrap_err();
+
+        assert_eq!(err.span(), Some(crate::error::SourceSpan::point(5)));
+    }
+
+    #[test]
     fn stream_works_outside_buffer_capacity() {
         let payload = "a".repeat(10);
         let stream = ReadInputStream::<_, 3>::new(Cursor::new(payload.as_bytes()));

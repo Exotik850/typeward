@@ -1,6 +1,7 @@
 use crate::{
     combinators::separated::Separated0,
     error::{ParseError, ParseResult, SourceSpan},
+    input::Input,
     literals::{LBrace, LBracket, LParen, RBrace, RBracket, RParen},
     parse::{Parse, ParseOffsetInput, current_parse_offset},
     token::Token,
@@ -72,6 +73,16 @@ const fn equal(left: &[u8], right: &[u8]) -> bool {
     true
 }
 
+fn distance_between<'a, I>(start: I, end: I) -> usize
+where
+    I: Input<'a>,
+{
+    match (start.position(), end.position()) {
+        (Some(start), Some(end)) => end.saturating_sub(start),
+        _ => start.input_len().saturating_sub(end.input_len()),
+    }
+}
+
 impl<'a, I, Left, Right, Inner> Parse<'a, I> for DelimNested<Left, Right, Inner>
 where
     I: ParseOffsetInput<'a>,
@@ -100,8 +111,8 @@ where
             let next_right = cursor.find(Right::TEXT)?;
 
             if let (Some(left_at), Some(right_at)) = (next_left, next_right) {
-                let left_dist = cursor.input_len() - left_at.input_len();
-                let right_dist = cursor.input_len() - right_at.input_len();
+                let left_dist = distance_between(cursor, left_at);
+                let right_dist = distance_between(cursor, right_at);
 
                 if left_dist < right_dist
                     || (left_dist == right_dist && Left::TEXT.len() > Right::TEXT.len())
