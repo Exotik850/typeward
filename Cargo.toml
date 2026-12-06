@@ -31,10 +31,12 @@ serde = ["dep:serde"]
 [[example]]
 name = "json"
 path = "examples/json.rs"
+required-features = ["macros"]
 
 [[example]]
 name = "sql"
 path = "examples/sql.rs"
+required-features = ["macros"]
 
 [[bench]]
 name = "hot_paths"
