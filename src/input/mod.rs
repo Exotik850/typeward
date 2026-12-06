@@ -135,9 +135,9 @@ pub trait Input<'a>: Copy + Sized {
     /// Returns the consumed prefix and remaining input. The consumed prefix may be
     /// borrowed or owned depending on the input implementation.
     ///
-    /// Stream-backed inputs can only inspect the pattern one character at a
-    /// time, so prefer a `char`, character closure, or single-character string
-    /// when the same parser must work across all input types.
+    /// Streaming inputs may need to buffer the remaining source for arbitrary
+    /// patterns. Prefer [`Self::take_till_str`] when the delimiter is a known
+    /// literal so the search can stay incremental.
     fn take_till<P>(self, predicate: P) -> ParseResult<(Cow<'a, str>, Self)>
     where
         P: for<'b> Pattern<'b> + Copy;
