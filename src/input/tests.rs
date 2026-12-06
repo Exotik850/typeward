@@ -115,6 +115,48 @@ fn trim_start_leaves_invalid_byte_prefix_untouched() {
 }
 
 #[test]
+fn byte_input_take_char_ignores_invalid_trailing_bytes() {
+    let bytes: &[u8] = b"a\xFF";
+    let (ch, rest) = bytes.take_char().unwrap().unwrap();
+    assert_eq!(ch, 'a');
+    assert_eq!(rest, b"\xFF");
+
+    let input = ReadInput::new(bytes);
+    let (ch, rest) = input.take_char().unwrap().unwrap();
+    assert_eq!(ch, 'a');
+    assert_eq!(rest.as_bytes(), b"\xFF");
+}
+
+#[test]
+fn byte_input_take_while_stops_at_invalid_bytes() {
+    let bytes: &[u8] = b"abc\xFF";
+    let (matched, rest) = bytes.take_while(char::is_alphabetic).unwrap();
+    assert_eq!(matched, "abc");
+    assert_eq!(rest, b"\xFF");
+
+    let input = ReadInput::new(bytes);
+    let (matched, rest) = input.take_while(char::is_alphabetic).unwrap();
+    assert_eq!(matched, "abc");
+    assert_eq!(rest.as_bytes(), b"\xFF");
+}
+
+#[test]
+fn byte_input_find_searches_the_valid_prefix_only() {
+    let bytes: &[u8] = b"abc\xFFdef";
+    assert_eq!(bytes.find("bc").unwrap(), Some(&bytes[1..]));
+    assert_eq!(bytes.find("def").unwrap(), None);
+}
+
+#[test]
+fn byte_input_rejects_invalid_or_truncated_leading_char() {
+    let invalid: &[u8] = &[0xFF];
+    assert!(invalid.take_char().unwrap_err().is_fatal());
+
+    let truncated: &[u8] = &[0xC3];
+    assert!(truncated.take_char().unwrap_err().is_fatal());
+}
+
+#[test]
 fn position_tracks_suffixes() {
     let input = "abcdef";
     let rest = &input[3..];

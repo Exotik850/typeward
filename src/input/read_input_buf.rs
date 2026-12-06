@@ -170,7 +170,7 @@ impl<'a> Input<'a> for ReadInput<'a> {
     }
 
     fn find(self, needle: &str) -> ParseResult<Option<Self>> {
-        let s = shared::utf8(self.bytes)?;
+        let s = shared::valid_utf8_prefix(self.bytes);
         Ok(s.find(needle).map(|idx| Self::new(&self.bytes[idx..])))
     }
 
@@ -186,11 +186,8 @@ impl<'a> Input<'a> for ReadInput<'a> {
     }
 
     fn take_char(self) -> ParseResult<Option<(char, Self)>> {
-        let s = shared::utf8(self.bytes)?;
-        let mut chars = s.chars();
-        Ok(chars
-            .next()
-            .map(|ch| (ch, Self::new(&self.bytes[ch.len_utf8()..]))))
+        Ok(shared::take_char_prefix(self.bytes)?
+            .map(|(ch, width)| (ch, Self::new(&self.bytes[width..]))))
     }
 
     fn take_while<P>(self, predicate: P) -> ParseResult<(Cow<'a, str>, Self)>
@@ -215,7 +212,7 @@ impl<'a> BorrowInput<'a> for ReadInput<'a> {
     where
         P: for<'b> Pattern<'b> + Copy,
     {
-        let s = shared::utf8(self.bytes)?;
+        let s = shared::valid_utf8_prefix(self.bytes);
         let idx = shared::take_while_prefix_len(s, predicate);
         Ok((&s[..idx], Self::new(&self.bytes[idx..])))
     }
@@ -224,7 +221,7 @@ impl<'a> BorrowInput<'a> for ReadInput<'a> {
     where
         P: for<'b> Pattern<'b> + Copy,
     {
-        let s = shared::utf8(self.bytes)?;
+        let s = shared::valid_utf8_prefix(self.bytes);
         let (matched, rest) = shared::split_take_till(s, predicate);
         let split = self.bytes.len() - rest.len();
         Ok((matched, Self::new(&self.bytes[split..])))
