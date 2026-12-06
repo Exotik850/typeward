@@ -167,7 +167,10 @@ where
 
         if !inner_rest.is_empty() {
             let start = current_parse_offset(context, inner_rest);
-            let span = SourceSpan::new(start, start.saturating_add(inner_rest.input_len()));
+            let end = inner_rest
+                .remaining_len()
+                .map_or(start, |len| start.saturating_add(len));
+            let span = SourceSpan::new(start, end);
             let preview = crate::error::preview_input(
                 inner_rest.display().as_ref(),
                 crate::error::DEFAULT_INPUT_PREVIEW,
