@@ -94,10 +94,27 @@ fn bench_streaming_read_input(c: &mut Criterion) {
     group.finish();
 }
 
+fn bench_byte_input_trim(c: &mut Criterion) {
+    let mut input = Vec::with_capacity(1 << 20);
+    input.extend_from_slice(b"   ");
+    input.resize(1 << 20, b'a');
+
+    let mut group = c.benchmark_group("byte_input");
+    group.bench_function("trim_start_long_tail", |b| {
+        let bytes = input.as_slice();
+        b.iter(|| {
+            let trimmed = black_box(bytes).trim_start();
+            black_box(trimmed.len())
+        });
+    });
+    group.finish();
+}
+
 criterion_group!(
     hot_paths,
     bench_scalar_parsers,
     bench_delimited_separated_lists,
-    bench_streaming_read_input
+    bench_streaming_read_input,
+    bench_byte_input_trim
 );
 criterion_main!(hot_paths);
