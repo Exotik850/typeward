@@ -13,4 +13,7 @@ authors = ["@Exotik850"]
 [dependencies]
 pastey = "0.2"
 
+[dev-dependencies]
+trybuild = "1.0"
+
 [features]

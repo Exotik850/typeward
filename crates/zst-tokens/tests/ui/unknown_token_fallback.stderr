@@ -1,0 +1,10 @@
+error: no token type registered for `while`; write keys without quotes (e.g. `fn` instead of `"fn"`) and define the token in `define_tokens!`
+  --> tests/ui/unknown_token_fallback.rs:9:43
+   |
+ 9 |     macro Extended in (crate), fallback = Base;
+   |                                           ^^^^
+...
+13 | pub type Missing = Extended![while];
+   |                    ---------------- in this macro invocation
+   |
+   = note: this error originates in the macro `$crate::__no_such_token` which comes from the expansion of the macro `Extended` (in Nightly builds, run with -Z macro-backtrace for more info)

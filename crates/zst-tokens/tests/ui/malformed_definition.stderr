@@ -1,0 +1,10 @@
+error: `define_tokens!` expects `macro Name in (path); text => Type, ...` with an optional `, fallback = other_lookup;`
+ --> tests/ui/malformed_definition.rs:3:1
+  |
+3 | / define_tokens! {
+4 | |     macro Tokens;
+5 | |     fn => FnKeyword,
+6 | | }
+  | |_^
+  |
+  = note: this error originates in the macro `define_tokens` (in Nightly builds, run with -Z macro-backtrace for more info)
