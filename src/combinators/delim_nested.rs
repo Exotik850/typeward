@@ -163,9 +163,9 @@ where
 
         let inner_input = inner_start.slice_to(close_start)?;
         let (inner, inner_rest) = Inner::parse_with_context(inner_input, context)?;
-        let inner_rest = inner_rest.trim_start();
+        let inner_rest = inner_rest.try_trim_start()?;
 
-        if !inner_rest.is_empty() {
+        if !inner_rest.try_is_empty()? {
             let start = current_parse_offset(context, inner_rest);
             let end = inner_rest
                 .remaining_len()

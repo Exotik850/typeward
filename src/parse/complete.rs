@@ -30,8 +30,8 @@ where
     let mut context = ParseOffsetContext::new();
     with_parse_offset_scope(&mut context, input, |context| {
         let (result, remaining) = T::parse_with_context(input, context)?;
-        let remaining = remaining.trim_start();
-        if remaining.is_empty() {
+        let remaining = remaining.try_trim_start()?;
+        if remaining.try_is_empty()? {
             Ok(result)
         } else {
             let start = current_parse_offset(context, remaining);

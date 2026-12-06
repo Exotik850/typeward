@@ -325,33 +325,38 @@ where
     }
 
     fn trim_start(self) -> Self {
+        self.try_trim_start().unwrap_or(self)
+    }
+
+    fn try_trim_start(self) -> ParseResult<Self> {
         if self.start < self.stream.window_start.get() {
-            return self;
+            return Err(ReadInputStream::<R, N>::replay_error());
         }
 
         let mut cursor = self.start;
 
         loop {
-            match self.next_char_at(cursor) {
-                Ok(Some((ch, width))) if ch.is_whitespace() => {
+            match self.next_char_at(cursor)? {
+                Some((ch, width)) if ch.is_whitespace() => {
                     cursor = cursor.saturating_add(width);
                 }
-                _ => break,
+                Some(_) | None => break,
             }
         }
 
-        self.with_start(cursor)
+        Ok(self.with_start(cursor))
     }
 
     fn is_empty(self) -> bool {
+        self.try_is_empty().unwrap_or(false)
+    }
+
+    fn try_is_empty(self) -> ParseResult<bool> {
         if let Some(end) = self.end {
-            return self.start >= end;
+            return Ok(self.start >= end);
         }
 
-        match self.stream.byte_at(self.start) {
-            Ok(None) => true,
-            Ok(Some(_)) | Err(_) => false,
-        }
+        Ok(self.stream.byte_at(self.start)?.is_none())
     }
 
     fn display(self) -> Cow<'a, str> {
@@ -858,6 +863,38 @@ mod tests {
             "expected bounded stream reads, got {} read calls",
             calls.get()
         );
+    }
+
+    #[derive(Debug)]
+    struct FailingReader;
+
+    impl Read for FailingReader {
+        fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("boom"))
+        }
+    }
+
+    #[test]
+    fn stream_try_is_empty_propagates_read_errors() {
+        let stream = ReadInputStream::<_, 4>::new(FailingReader);
+        let err = stream.as_input().try_is_empty().unwrap_err();
+        assert!(err.is_fatal());
+        assert!(err.to_string().contains("stream read error"));
+    }
+
+    #[test]
+    fn stream_try_trim_start_propagates_read_errors() {
+        let stream = ReadInputStream::<_, 4>::new(FailingReader);
+        let err = stream.as_input().try_trim_start().unwrap_err();
+        assert!(err.is_fatal());
+        assert!(err.to_string().contains("stream read error"));
+    }
+
+    #[test]
+    fn stream_whitespace_parser_propagates_read_errors() {
+        let stream = ReadInputStream::<_, 4>::new(FailingReader);
+        let err = crate::combinators::Ws::<char>::parse(stream.as_input()).unwrap_err();
+        assert!(err.is_fatal());
     }
 
     struct CountingReader {

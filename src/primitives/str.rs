@@ -16,7 +16,7 @@ where
         input: I,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
-        if input.is_empty() {
+        if input.try_is_empty()? {
             let start = current_parse_offset(context, input);
             return Err(
                 crate::error::ParseError::custom("expected string, found end of input")
@@ -50,7 +50,7 @@ where
         input: I,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
-        if input.is_empty() {
+        if input.try_is_empty()? {
             let start = current_parse_offset(context, input);
             return Err(
                 crate::error::ParseError::custom("expected string, found end of input")

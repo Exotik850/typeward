@@ -112,7 +112,7 @@ where
         input: I,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
-        let (value, rest) = T::parse_with_context(input.trim_start(), context)?;
+        let (value, rest) = T::parse_with_context(input.try_trim_start()?, context)?;
         Ok((Self(value), rest))
     }
 }
@@ -127,8 +127,8 @@ where
         input: I,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
-        let (value, rest) = T::parse_with_context(input.trim_start(), context)?;
-        Ok((Self(value), rest.trim_start()))
+        let (value, rest) = T::parse_with_context(input.try_trim_start()?, context)?;
+        Ok((Self(value), rest.try_trim_start()?))
     }
 }
 

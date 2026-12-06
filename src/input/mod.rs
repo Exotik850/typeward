@@ -54,8 +54,24 @@ pub trait Input<'a>: Copy + Sized {
     #[must_use]
     fn trim_start(self) -> Self;
 
+    /// Fallible variant of [`Self::trim_start`].
+    ///
+    /// Stream-backed inputs override this so read and decoding failures are not
+    /// silently treated as "no whitespace".
+    fn try_trim_start(self) -> ParseResult<Self> {
+        Ok(self.trim_start())
+    }
+
     /// Returns true when no input remains.
     fn is_empty(self) -> bool;
+
+    /// Fallible variant of [`Self::is_empty`].
+    ///
+    /// Stream-backed inputs override this so read and decoding failures are not
+    /// silently treated as "input remains".
+    fn try_is_empty(self) -> ParseResult<bool> {
+        Ok(self.is_empty())
+    }
 
     /// Returns the remaining input as a debug-friendly string.
     fn display(self) -> Cow<'a, str>;

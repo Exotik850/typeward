@@ -68,7 +68,7 @@ where
         input: I,
         context: &mut crate::parse::ParseOffsetContext,
     ) -> crate::error::ParseResult<(Self, I)> {
-        if input.is_empty() {
+        if input.try_is_empty()? {
             Ok((Eof, input))
         } else {
             let start = current_parse_offset(context, input);
