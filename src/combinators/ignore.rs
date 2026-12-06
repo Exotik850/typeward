@@ -117,7 +117,7 @@ where
         let (_, mut rest) = T::parse_with_context(input, context)?;
         crate::collections::ensure_progress(input, rest, "IgnoreMany1")?;
         for res in super::iter::iter::<I, T>(rest, context, "IgnoreMany1") {
-            let (_, next_input) = match res {
+            let ((), next_input) = match res {
                 Ok((_, next_input)) => ((), next_input),
                 Err(err) if err.is_fatal() => return Err(err),
                 Err(_) => break,
