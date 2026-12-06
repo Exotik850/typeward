@@ -137,6 +137,31 @@ The crate provides helper macros for composing parsers ergonomically:
 - `and_is!(A, B, C)`: compose a parser that checks all parsers on the same input 
 - `or!(A, B, C)`: try parsers in sequence, returning the first match
 - `or_match!(val, arm => expr, ...)`: destructure `Or` results into values
+- `Token![null]`: resolve a token by its text
+
+Define custom tokens with [`define_tokens!`], which generates the token types and
+a lookup macro for them:
+
+```rust,ignore
+use typeward::prelude::*;
+
+typeward::define_tokens! {
+    macro Tok in (crate);
+    fn => FnKeyword,
+    '(' => LParen,
+}
+
+type FnParser = Ws<Kw<Tok![fn]>>;
+```
+
+The built-in tokens use the exported `Token!` macro. Import it alongside the
+prelude when referring to built-in tokens by text:
+
+```rust,ignore
+use typeward::{Token, prelude::*};
+
+type NullValue = Token![null];
+```
 
 ## Example
 

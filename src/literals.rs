@@ -3,8 +3,15 @@
 use crate::prelude::Kw;
 
 crate::define_tokens! {
-    /// A lookup macro mapping token text to its token type, e.g. `Token![null]`.
-    pub macro Token in (crate::literals);
+    /// Maps a token's text to its token type, e.g. `Token![null]`.
+    ///
+    /// ```
+    /// use typeward::{Token, literals::Null};
+    ///
+    /// let _: Token![null] = Null;
+    /// ```
+    #[macro_export]
+    pub macro Token in (::typeward::literals);
 
     true => True #[doc = "The `true` boolean literal token."],
     false => False #[doc = "The `false` boolean literal token."],
@@ -51,7 +58,7 @@ macro_rules! define_char_tokens {
         pastey::paste! {
             crate::define_tokens! {
                 #[doc(hidden)]
-                pub macro CharToken in (crate::literals);
+                pub macro CharToken in (::typeward::literals);
 
                 $(
                     $ch => [<$ch Char>] #[allow(non_camel_case_types)],
