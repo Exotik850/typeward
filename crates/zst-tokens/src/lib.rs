@@ -116,6 +116,11 @@ macro_rules! __text {
 ///
 /// Use `fallback = some_macro;` to forward unknown tokens to another lookup
 /// macro. Without a fallback, an unknown token is a compile error.
+///
+/// When the lookup macro is exported with `#[macro_export]`, the `in` path must
+/// be absolute (for example `in (::my_crate::tokens)`) so that the generated
+/// type paths resolve in downstream crates. Within the defining crate,
+/// `extern crate self as my_crate;` makes the same path resolve.
 #[macro_export]
 macro_rules! define_tokens {
     // Internal arm. `$d` is a literal `$`, so we can emit a nested macro_rules!.

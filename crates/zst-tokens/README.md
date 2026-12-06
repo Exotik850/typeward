@@ -69,3 +69,20 @@ define_tokens! {
     while => While,
 }
 ```
+
+## Exporting
+
+Add `#[macro_export]` to make the lookup macro available to other crates. Use an
+absolute path for the `in` root so the generated type paths resolve in
+downstream crates:
+
+```rust
+define_tokens! {
+    #[macro_export]
+    pub macro Tok in (::my_crate::tokens);
+    fn => FnKeyword,
+}
+```
+
+Within the defining crate, `extern crate self as my_crate;` makes the same path
+resolve. Without `#[macro_export]`, `in (crate)` is sufficient.
