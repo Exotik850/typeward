@@ -91,9 +91,9 @@ where
     ) -> ParseResult<(Self, I)> {
         let start = current_parse_offset(context, input);
 
-        let Some(rest) = input.strip_prefix(T::VALUE)? else {
+        let Some(rest) = input.strip_prefix(T::TEXT)? else {
             let found = input.display();
-            return Err(ParseError::unexpected_token(T::VALUE, found.as_ref()).with_span(start));
+            return Err(ParseError::unexpected_token(T::TEXT, found.as_ref()).with_span(start));
         };
 
         if let Some((next, _)) = rest.take_char()?
@@ -101,11 +101,11 @@ where
         {
             return Err(ParseError::custom(format!(
                 "keyword '{}' must be followed by a boundary",
-                T::VALUE
+                T::TEXT
             ))
             .with_span(SourceSpan::from_start_len(
                 start,
-                T::VALUE.len() + next.len_utf8(),
+                T::TEXT.len() + next.len_utf8(),
             )));
         }
 

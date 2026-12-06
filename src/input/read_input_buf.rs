@@ -232,12 +232,14 @@ mod tests {
     use super::*;
     use crate::{
         input::Input,
-        lit_token,
         parse::{parse_complete_input, parse_complete_input_spanned},
         prelude::Parenthesized,
     };
 
-    lit_token!(HelloToken, "hello");
+    crate::define_tokens! {
+        macro HelloTokens in (self);
+        hello => HelloToken,
+    }
 
     struct InterruptedOnceReader<R> {
         inner: R,

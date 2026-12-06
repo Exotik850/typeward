@@ -327,11 +327,13 @@ mod tests {
     use super::*;
     use crate::combinators::ws::Ws;
     use crate::error::SourceSpan;
-    use crate::lit_token;
     use crate::literals::Null;
     use crate::primitives::filtered::Positive;
 
-    lit_token!(HelloParser, "hello");
+    crate::define_tokens! {
+        macro HelloTokens in (self);
+        hello => HelloParser,
+    }
 
     #[test]
     fn test_option_parse_does_not_consume_input_on_failure() {

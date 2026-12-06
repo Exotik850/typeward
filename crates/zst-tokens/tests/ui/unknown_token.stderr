@@ -1,0 +1,7 @@
+error: no token type registered for `let`; write keys without quotes (e.g. `fn` instead of `"fn"`) and define the token in `define_tokens!`
+ --> tests/ui/unknown_token.rs:8:20
+  |
+8 | pub type Missing = Tokens![let];
+  |                    ^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `$crate::__no_such_token` which comes from the expansion of the macro `Tokens` (in Nightly builds, run with -Z macro-backtrace for more info)
