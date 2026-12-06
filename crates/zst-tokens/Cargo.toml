@@ -1,0 +1,16 @@
+[package]
+name = "zst-tokens"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Utilities for working with zero-sized types (ZSTs) as tokens in Rust."
+repository = "https://github.com/Exotik850/typeward"
+keywords = ["tokens", "zst", "wrapper", "conversion", "no-std"]
+categories = ["rust-patterns", "no-std"]
+readme = "README.md"
+authors = ["@Exotik850"]
+
+[dependencies]
+pastey = "0.2"
+
+[features]
