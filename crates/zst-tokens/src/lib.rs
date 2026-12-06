@@ -243,7 +243,7 @@ extern crate self as zst_tokens;
 
 #[cfg(test)]
 mod tests {
-    use super::{Token, DynToken};
+    use super::{DynToken, Token};
 
     define_tokens! {
       macro tok in (::zst_tokens::tests);

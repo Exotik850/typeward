@@ -24,8 +24,7 @@ type LimitKeyword = Ws<Kw<sql![LIMIT]>>;
 type AscKeyword = Ws<Kw<sql![ASC]>>;
 type DescKeyword = Ws<Kw<sql![DESC]>>;
 type SqlIdentifier = Ws<Identifier>;
-type SqlString =
-    DelimitedExact<Ws<sql!['\'']>, Ws<sql!['\'']>, TakeTillToken<sql!['\'']>>;
+type SqlString = DelimitedExact<Ws<sql!['\'']>, Ws<sql!['\'']>, TakeTillToken<sql!['\'']>>;
 
 #[derive(Debug, Clone, PartialEq, Parse)]
 pub enum SqlValue {
