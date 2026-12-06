@@ -99,6 +99,44 @@ macro_rules! __text {
     };
 }
 
+/// Emits a single token type along with a basic implementation for handling it with string types.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __impl_token {
+    (
+      $(#[$attr:meta])*
+      $vis:vis $name:ident, $text:tt
+    ) => {
+        #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialOrd, Ord)]
+        $(#[$attr])*
+        $vis struct $name;
+
+        impl $crate::Token for $name {
+            const TEXT: &'static str = $crate::__text!($text);
+        }
+
+        impl core::ops::Deref for $name {
+            type Target = str;
+
+            fn deref(&self) -> &Self::Target {
+                <Self as $crate::Token>::TEXT
+            }
+        }
+
+        impl AsRef<str> for $name {
+            fn as_ref(&self) -> &str {
+                <Self as $crate::Token>::TEXT
+            }
+        }
+
+        impl<S: AsRef<str>> PartialEq<S> for $name {
+            fn eq(&self, other: &S) -> bool {
+                <Self as $crate::Token>::TEXT == other.as_ref()
+            }
+        }
+    };
+}
+
 /// Defines token types and a macro that maps their text back to the types.
 ///
 /// Each entry has the form `text => Name`. The key is written as the token
@@ -143,32 +181,31 @@ macro_rules! define_tokens {
      [$($text:tt => $name:ident $(#[$tattr:meta])*),*]} => {
 
         $crate::paste! {
-          $(#[$attr])*
-          macro_rules! $mac {
-              $( [$text] => { $crate::__join!($root $name) }; )*
-              [$d($d rest:tt)*] => { $fb!($d($d rest)*) };
-          }
+            $(#[$attr])*
+            macro_rules! $mac {
+                $( [$text] => { $crate::__join!($root $name) }; )*
+                [$d($d rest:tt)*] => { $fb!($d($d rest)*) };
+            }
 
-          $(
-              #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
-              $(#[$tattr])*
-              $vis struct $name;
-
-              impl $crate::Token for $name {
-                  const TEXT: &'static str = $crate::__text!($text);
-              }
-
-              const _: () = {
-                // Ensures the lookup maps this text back to `$name` and gives
-                // duplicate token texts their own diagnostic.
-                const fn assert_unique<A, B>()
-                where
-                    A: $crate::UniqueToken<B>,
-                {
+            $(
+                $crate::__impl_token! {
+                    $(#[$tattr])*
+                    $vis $name, $text
                 }
+            )*
+
+            const _: () = {
+              // Ensures the lookup maps this text back to `$name` and gives
+              // duplicate token texts their own diagnostic.
+              const fn assert_unique<A, B>()
+              where
+                  A: $crate::UniqueToken<B>,
+              {
+              }
+              $(
                 assert_unique::<$name, $mac![$text]>();
-              };
-          )*
+              )*
+            };
         }
 
     };
@@ -242,13 +279,13 @@ mod tests {
 
     #[test]
     fn works_with_keywords_and_symbols() {
-        assert_eq!(symbols![true].text(), "true");
-        assert_eq!(symbols![false].text(), "false");
-        assert_eq!(symbols![+].text(), "+");
-        assert_eq!(symbols![!].text(), "!");
-        assert_eq!(symbols!['('].text(), "(");
-        assert_eq!(symbols![')'].text(), ")");
-        assert_eq!(symbols!["\r\n"].text(), "\r\n");
+        assert_eq!(symbols![true], "true");
+        assert_eq!(symbols![false], "false");
+        assert_eq!(symbols![+], "+");
+        assert_eq!(symbols![!], "!");
+        assert_eq!(symbols!['('], "(");
+        assert_eq!(symbols![')'], ")");
+        assert_eq!(symbols!["\r\n"], "\r\n");
         assert_eq!(True::TEXT, "true");
         assert_eq!(Plus::TEXT, "+");
         assert_eq!(Bang::TEXT, "!");
