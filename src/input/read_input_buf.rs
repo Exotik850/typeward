@@ -176,6 +176,12 @@ impl<'a> Input<'a> for ReadInput<'a> {
 
     fn slice_to(self, end: Self) -> ParseResult<Self> {
         let consumed = shared::checked_consumed_len(self.bytes.len(), end.bytes.len(), "read")?;
+        let suffix = &self.bytes[consumed..];
+        if suffix.as_ptr() != end.bytes.as_ptr() || suffix.len() != end.bytes.len() {
+            return Err(crate::error::ParseError::fatal(
+                "invalid input bounds while slicing read input",
+            ));
+        }
         Ok(Self::new(&self.bytes[..consumed]))
     }
 

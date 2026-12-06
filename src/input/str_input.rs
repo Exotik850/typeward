@@ -46,6 +46,12 @@ impl<'a> Input<'a> for &'a str {
 
     fn slice_to(self, end: Self) -> ParseResult<Self> {
         let consumed = shared::checked_consumed_len(self.len(), end.len(), "string")?;
+        let suffix = &self[consumed..];
+        if suffix.as_ptr() != end.as_ptr() || suffix.len() != end.len() {
+            return Err(ParseError::fatal(
+                "invalid input bounds while slicing string input",
+            ));
+        }
         Ok(&self[..consumed])
     }
 

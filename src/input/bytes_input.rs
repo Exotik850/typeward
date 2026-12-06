@@ -46,6 +46,12 @@ impl<'a> Input<'a> for &'a [u8] {
 
     fn slice_to(self, end: Self) -> ParseResult<Self> {
         let consumed = shared::checked_consumed_len(self.len(), end.len(), "byte")?;
+        let suffix = &self[consumed..];
+        if suffix.as_ptr() != end.as_ptr() || suffix.len() != end.len() {
+            return Err(ParseError::fatal(
+                "invalid input bounds while slicing byte input",
+            ));
+        }
         Ok(&self[..consumed])
     }
 

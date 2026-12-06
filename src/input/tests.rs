@@ -65,6 +65,24 @@ fn take_till1_requires_a_non_empty_prefix() {
 }
 
 #[test]
+fn slice_to_accepts_suffixes_and_rejects_unrelated_input() {
+    let input = "abcdef";
+    let end = &input[3..];
+    assert_eq!(input.slice_to(end).unwrap(), "abc");
+    assert!(input.slice_to("xyz").is_err());
+
+    let bytes: &[u8] = b"abcdef";
+    let end = &bytes[3..];
+    assert_eq!(bytes.slice_to(end).unwrap(), b"abc");
+    assert!(bytes.slice_to(b"xyz").is_err());
+
+    let input = ReadInput::new(b"abcdef");
+    let end = ReadInput::new(&input.as_bytes()[3..]);
+    assert_eq!(input.slice_to(end).unwrap().as_bytes(), b"abc");
+    assert!(input.slice_to(ReadInput::new(b"xyz")).is_err());
+}
+
+#[test]
 fn take_char1_reports_end_of_input() {
     let (ch, rest) = "abc".take_char1().unwrap();
     assert_eq!(ch, 'a');
