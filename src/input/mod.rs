@@ -17,30 +17,30 @@ use stable_pattern::Pattern;
 /// Abstract parser input that supports consuming textual prefixes.
 ///
 /// This trait is implemented for both borrowed and streaming input forms.
+/// Unlike iterator-style inputs, an `Input` is a cheap, copyable cursor: it
+/// must be `Copy`, so any shared state (buffers, readers, cursors) should live
+/// behind references or interior mutability.
 ///
-/// Implementations may return owned text fragments from `take_while` and
-/// `take_till` when borrowed slices are not stable (for example, streaming
-/// inputs backed by reusable buffers).
-///
-/// # Implementing a custom input
-///
-/// Only four methods are required:
+/// Implementing this trait for a custom source requires only four methods:
 ///
 /// - [`Input::input_len`]
 /// - [`Input::display`]
 /// - [`Input::take_char`]
 /// - [`Input::slice_to`]
 ///
-/// Everything else has a working default. Override
-/// [`Input::position`] if you want accurate spans and offsets, and override
-/// any other method when you can provide a faster or more precise
-/// implementation.
+/// Everything else has a working default. Override [`Input::position`] if you
+/// want accurate spans and offsets, and override any other method when you can
+/// provide a faster or more precise implementation.
 ///
-/// Built-in implementations exist for common input forms:
-/// - `&str`
-/// - `&[u8]` (UTF-8)
-/// - [`ReadInput`] for read-backed byte buffers
-/// - [`ReadInputStream`] for streaming readers
+/// # Borrowed vs streaming inputs
+///
+/// Borrowed inputs (`&str`, `&[u8]`, [`ReadInput`]) can return text borrowed
+/// directly from the source and therefore also implement [`BorrowInput`].
+///
+/// Streaming inputs ([`ReadInputStream`]) may need to reuse their internal
+/// buffer, so their text results are always owned. They also expose fallible
+/// variants such as [`Input::try_trim_start`] because reads can fail; the
+/// infallible [`Input::trim_start`] keeps the input unchanged if that happens.
 ///
 /// # Example
 ///
@@ -80,9 +80,10 @@ use stable_pattern::Pattern;
 pub trait Input<'a>: Copy + Sized {
     /// Returns the number of remaining units in the input.
     ///
-    /// Streaming inputs may return a sentinel lower bound until their end is
-    /// known. Prefer [`Self::remaining_len`] when an exact length or `None` is
-    /// required.
+    /// Borrowed inputs usually report an exact byte length. Streaming inputs
+    /// cannot know it before reaching the end, so they report a lower bound and
+    /// [`Self::remaining_len`] returns `None` instead. Prefer
+    /// [`Self::remaining_len`] when an exact length or `None` is required.
     fn input_len(self) -> usize;
 
     /// Returns a stable absolute position for this input when one is available.
@@ -109,9 +110,15 @@ pub trait Input<'a>: Copy + Sized {
     fn display(self) -> Cow<'a, str>;
 
     /// Takes the first character and returns it with the remaining input.
+    ///
+    /// Returns `Ok(None)` at the end of input. Streaming inputs may buffer more
+    /// data to decode a multi-byte character.
     fn take_char(self) -> ParseResult<Option<(char, Self)>>;
 
     /// Trims leading whitespace and returns the remaining input.
+    ///
+    /// On streaming inputs a read failure leaves the input unchanged; use
+    /// [`Self::try_trim_start`] when the failure must be reported.
     #[must_use]
     fn trim_start(self) -> Self {
         self.try_trim_start().unwrap_or(self)
@@ -127,6 +134,9 @@ pub trait Input<'a>: Copy + Sized {
     }
 
     /// Returns true when no input remains.
+    ///
+    /// On streaming inputs a read failure is treated as "input remains"; use
+    /// [`Self::try_is_empty`] when the failure must be reported.
     fn is_empty(self) -> bool {
         self.try_is_empty().unwrap_or(false)
     }

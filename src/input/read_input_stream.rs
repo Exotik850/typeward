@@ -10,11 +10,29 @@ use crate::error::{ParseError, ParseResult};
 /// A buffered streaming source that can produce copyable parse cursors.
 ///
 /// This type owns the underlying reader and a fixed-size replay window of `N`
-/// bytes. Call [`Self::as_input`]
-/// to obtain a lightweight, copyable input cursor suitable for parser execution.
+/// bytes. Call [`Self::as_input`] to obtain a lightweight, copyable input
+/// cursor suitable for parser execution.
 ///
 /// Matches produced from this input are always owned (`Cow::Owned`) so they do
-/// not outlive mutable stream buffering.
+/// not outlive mutable stream buffering. Use a replay window large enough for
+/// any backtracking your grammar performs; exceeding it produces a fatal error.
+///
+/// # Example
+///
+/// ```
+/// use std::io::Cursor;
+/// use typeward::input::ReadInputStream;
+/// use typeward::prelude::*;
+///
+/// let source = ReadInputStream::<_, 8>::new(Cursor::new("hello world"));
+/// let (value, rest): (String, _) =
+///     Parse::parse(source.as_input()).unwrap();
+///
+/// assert_eq!(value, "hello");
+/// let remaining: String = rest.take_while(|_: char| true)?.0.into_owned();
+/// assert_eq!(remaining, " world");
+/// # Ok::<(), typeward::error::ParseError>(())
+/// ```
 #[derive(Debug)]
 pub struct ReadInputStream<R, const N: usize> {
     reader: RefCell<R>,

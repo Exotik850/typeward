@@ -47,6 +47,7 @@ use typeward::prelude::*;
 - Plain `Input` supports owned parse outputs like `String`.
 - Built-in buffered inputs (`&str`, `&[u8]`, `ReadInput`) implement both traits.
 - Streaming inputs can implement `Input` only, which naturally restricts parsing to owned output types.
+- Custom input types only need `input_len`, `display`, `take_char`, and `slice_to`; override `position` to get accurate spans.
 
 ## Building Parsers with Types
 
