@@ -21,7 +21,7 @@ This crate is an alternative to `nom` for creating structs that can be parsed by
 
 ```toml
 [dependencies]
-typeward = "0.5"
+typeward = "0.6"
 ```
 
 The `macros` feature (enabled by default) provides the `#[derive(Parse)]` macro. Disable it with `default-features = false` if you only need the combinator library.
