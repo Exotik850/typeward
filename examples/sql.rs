@@ -2,28 +2,30 @@
 
 use typeward::prelude::*;
 
-typeward::define_tokens!(
-    SelectToken, "SELECT";
-    FromToken, "FROM";
-    WhereToken, "WHERE";
-    OrderToken, "ORDER";
-    ByToken, "BY";
-    LimitToken, "LIMIT";
-    AscToken, "ASC";
-    DescToken, "DESC";
-    SingleQuote, "'";
-);
+typeward::define_tokens! {
+    pub macro SqlTokens in (crate);
+    SELECT => SelectToken,
+    FROM => FromToken,
+    WHERE => WhereToken,
+    ORDER => OrderToken,
+    BY => ByToken,
+    LIMIT => LimitToken,
+    ASC => AscToken,
+    DESC => DescToken,
+    '\'' => SingleQuote,
+}
 
-type SelectKeyword = Ws<Kw<SelectToken>>;
-type FromKeyword = Ws<Kw<FromToken>>;
-type WhereKeyword = Ws<Kw<WhereToken>>;
-type OrderKeyword = Ws<Kw<OrderToken>>;
-type ByKeyword = Ws<Kw<ByToken>>;
-type LimitKeyword = Ws<Kw<LimitToken>>;
-type AscKeyword = Ws<Kw<AscToken>>;
-type DescKeyword = Ws<Kw<DescToken>>;
+type SelectKeyword = Ws<Kw<SqlTokens![SELECT]>>;
+type FromKeyword = Ws<Kw<SqlTokens![FROM]>>;
+type WhereKeyword = Ws<Kw<SqlTokens![WHERE]>>;
+type OrderKeyword = Ws<Kw<SqlTokens![ORDER]>>;
+type ByKeyword = Ws<Kw<SqlTokens![BY]>>;
+type LimitKeyword = Ws<Kw<SqlTokens![LIMIT]>>;
+type AscKeyword = Ws<Kw<SqlTokens![ASC]>>;
+type DescKeyword = Ws<Kw<SqlTokens![DESC]>>;
 type SqlIdentifier = Ws<Identifier>;
-type SqlString = DelimitedExact<Ws<SingleQuote>, Ws<SingleQuote>, TakeTillToken<SingleQuote>>;
+type SqlString =
+    DelimitedExact<Ws<SqlTokens!['\'']>, Ws<SqlTokens!['\'']>, TakeTillToken<SqlTokens!['\'']>>;
 
 #[derive(Debug, Clone, PartialEq, Parse)]
 pub enum SqlValue {

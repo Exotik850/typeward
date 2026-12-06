@@ -572,12 +572,14 @@ mod tests {
     use crate::prelude::NullChar;
     use crate::{
         input::Input,
-        lit_token,
         parse::{parse_complete_input, parse_complete_input_spanned},
         primitives::prelude::AlphaString,
     };
 
-    lit_token!(HelloToken, "hello");
+    crate::define_tokens! {
+        macro HelloTokens in (self);
+        hello => HelloToken,
+    }
 
     #[test]
     fn stream_take_while_returns_owned_text() {

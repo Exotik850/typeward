@@ -63,11 +63,13 @@ mod tests {
     use crate::combinators::{span::Span, ws::Ws};
     use crate::error::SourceSpan;
     use crate::input::ReadInputBuf;
-    use crate::lit_token;
     use crate::literals::Null;
     use std::io::Cursor;
 
-    lit_token!(HelloParser, "hello");
+    crate::define_tokens! {
+        macro HelloTokens in (self);
+        hello => HelloParser,
+    }
 
     #[test]
     fn test_parse_complete_success() {

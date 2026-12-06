@@ -84,13 +84,10 @@ where
         context: &mut crate::parse::ParseOffsetContext,
     ) -> ParseResult<(Self, I)> {
         const {
-            assert!(!Left::VALUE.is_empty(), "Left delimiter must be non-empty");
+            assert!(!Left::TEXT.is_empty(), "Left delimiter must be non-empty");
+            assert!(!Right::TEXT.is_empty(), "Right delimiter must be non-empty");
             assert!(
-                !Right::VALUE.is_empty(),
-                "Right delimiter must be non-empty"
-            );
-            assert!(
-                !equal(Left::VALUE.as_bytes(), Right::VALUE.as_bytes()),
+                !equal(Left::TEXT.as_bytes(), Right::TEXT.as_bytes()),
                 "Left and Right delimiters must not be identical"
             );
         }
@@ -99,15 +96,15 @@ where
         let inner_start = cursor;
         let mut depth = 1usize;
         let close_start = loop {
-            let next_left = cursor.find(Left::VALUE)?;
-            let next_right = cursor.find(Right::VALUE)?;
+            let next_left = cursor.find(Left::TEXT)?;
+            let next_right = cursor.find(Right::TEXT)?;
 
             if let (Some(left_at), Some(right_at)) = (next_left, next_right) {
                 let left_dist = cursor.input_len() - left_at.input_len();
                 let right_dist = cursor.input_len() - right_at.input_len();
 
                 if left_dist < right_dist
-                    || (left_dist == right_dist && Left::VALUE.len() > Right::VALUE.len())
+                    || (left_dist == right_dist && Left::TEXT.len() > Right::TEXT.len())
                 {
                     let (_, rest) = Left::parse_with_context(left_at, context)?;
                     depth += 1;
@@ -147,8 +144,8 @@ where
             let start = current_parse_offset(context, input);
             return Err(ParseError::custom(format!(
                 "unbalanced nested delimiter: missing `{}` to close `{}`",
-                Right::VALUE,
-                Left::VALUE,
+                Right::TEXT,
+                Left::TEXT,
             ))
             .with_span(start));
         };
