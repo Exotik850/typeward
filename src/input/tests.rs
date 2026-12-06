@@ -115,6 +115,15 @@ fn trim_start_leaves_invalid_byte_prefix_untouched() {
 }
 
 #[test]
+fn trim_start_stops_at_invalid_byte_after_whitespace() {
+    let bytes: &[u8] = &[b' ', 0xFF, b'a'];
+    assert_eq!(bytes.trim_start(), &bytes[1..]);
+
+    let input = ReadInput::new(bytes);
+    assert_eq!(input.trim_start().as_bytes(), &bytes[1..]);
+}
+
+#[test]
 fn byte_input_take_char_ignores_invalid_trailing_bytes() {
     let bytes: &[u8] = b"a\xFF";
     let (ch, rest) = bytes.take_char().unwrap().unwrap();

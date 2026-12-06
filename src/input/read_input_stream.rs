@@ -292,6 +292,7 @@ where
         Ok((out, truncated))
     }
 
+    #[inline]
     fn next_char_at(self, position: usize) -> ParseResult<Option<(char, usize)>> {
         if let Some(end) = self.end
             && position >= end
@@ -302,6 +303,12 @@ where
         let Some(first) = self.stream.byte_at(position)? else {
             return Ok(None);
         };
+
+        // The overwhelming majority of parsed input is ASCII; avoid building a
+        // UTF-8 buffer and running `from_utf8` for the single-byte case.
+        if first < 0x80 {
+            return Ok(Some((first as char, 1)));
+        }
 
         let width = Self::utf8_char_width(first);
         if width == 0 {
@@ -392,6 +399,7 @@ where
         self.try_trim_start().unwrap_or(self)
     }
 
+    #[inline]
     fn try_trim_start(self) -> ParseResult<Self> {
         if self.start < self.stream.window_start.get() {
             return Err(ReadInputStream::<R, N>::replay_error());
@@ -400,6 +408,25 @@ where
         let mut cursor = self.start;
 
         loop {
+            if let Some(end) = self.end
+                && cursor >= end
+            {
+                break;
+            }
+
+            let Some(byte) = self.stream.byte_at(cursor)? else {
+                break;
+            };
+
+            if byte.is_ascii_whitespace() {
+                cursor = cursor.saturating_add(1);
+                continue;
+            }
+
+            if byte < 0x80 {
+                break;
+            }
+
             match self.next_char_at(cursor)? {
                 Some((ch, width)) if ch.is_whitespace() => {
                     cursor = cursor.saturating_add(width);

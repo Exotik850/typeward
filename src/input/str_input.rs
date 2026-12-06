@@ -17,8 +17,16 @@ impl<'a> Input<'a> for &'a str {
         self.trim_start()
     }
 
+    fn try_trim_start(self) -> ParseResult<Self> {
+        Ok(str::trim_start(self))
+    }
+
     fn is_empty(self) -> bool {
         self.is_empty()
+    }
+
+    fn try_is_empty(self) -> ParseResult<bool> {
+        Ok(str::is_empty(self))
     }
 
     fn display(self) -> Cow<'a, str> {

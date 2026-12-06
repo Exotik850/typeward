@@ -147,8 +147,16 @@ impl<'a> Input<'a> for ReadInput<'a> {
         Self::new(&self.bytes[start..])
     }
 
+    fn try_trim_start(self) -> ParseResult<Self> {
+        Ok(Input::trim_start(self))
+    }
+
     fn is_empty(self) -> bool {
         self.bytes.is_empty()
+    }
+
+    fn try_is_empty(self) -> ParseResult<bool> {
+        Ok(self.bytes.is_empty())
     }
 
     fn display(self) -> Cow<'a, str> {

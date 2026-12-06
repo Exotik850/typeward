@@ -81,16 +81,18 @@ macro_rules! parse_signed {
                         .with_span(start));
                     }
 
-                    let start = current_parse_offset(context, input);
-                    let consumed = input.input_len().saturating_sub(rest.input_len());
-                    let span = SourceSpan::from_start_len(start, consumed);
+                    let out_of_range_span = || {
+                        let start = current_parse_offset(context, input);
+                        let consumed = input.input_len().saturating_sub(rest.input_len());
+                        SourceSpan::from_start_len(start, consumed)
+                    };
 
                     let Ok(magnitude) = result.parse::<u128>() else {
                         return Err(ParseError::custom(concat!(
                             "value out of range for ",
                             stringify!($ty)
                         ))
-                        .with_span(span));
+                        .with_span(out_of_range_span()));
                     };
 
                     let max = <$ty>::MAX as u128;
@@ -104,7 +106,7 @@ macro_rules! parse_signed {
                                 "value out of range for ",
                                 stringify!($ty)
                             ))
-                            .with_span(span));
+                            .with_span(out_of_range_span()));
                         }
                     } else if magnitude <= max {
                         magnitude as $ty
@@ -113,7 +115,7 @@ macro_rules! parse_signed {
                             "value out of range for ",
                             stringify!($ty)
                         ))
-                        .with_span(span));
+                        .with_span(out_of_range_span()));
                     };
 
                     Ok((value, rest))
