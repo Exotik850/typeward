@@ -92,3 +92,13 @@ fn take_char1_reports_end_of_input() {
         crate::error::ParseError::UnexpectedEOF
     );
 }
+
+#[test]
+fn position_tracks_suffixes() {
+    let input = "abcdef";
+    let rest = &input[3..];
+    assert_eq!(input.position(), Some(input.as_ptr() as usize));
+    assert_eq!(rest.position(), Some(rest.as_ptr() as usize));
+    assert_eq!(input.remaining_len(), Some(6));
+    assert_eq!(rest.remaining_len(), Some(3));
+}

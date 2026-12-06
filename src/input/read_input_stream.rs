@@ -344,6 +344,22 @@ where
         usize::MAX.saturating_sub(self.start)
     }
 
+    fn position(self) -> Option<usize> {
+        Some(self.start)
+    }
+
+    fn remaining_len(self) -> Option<usize> {
+        if let Some(end) = self.end {
+            return Some(end.saturating_sub(self.start));
+        }
+
+        if self.stream.eof.get() {
+            return Some(self.stream.loaded_end().saturating_sub(self.start));
+        }
+
+        None
+    }
+
     fn trim_start(self) -> Self {
         if self.start < self.stream.window_start.get() {
             return self;
@@ -592,6 +608,20 @@ mod tests {
         let preview = rest.display().into_owned();
         assert!(preview.starts_with('1'));
         assert!(preview.ends_with("..."));
+    }
+
+    #[test]
+    fn stream_position_and_remaining_len_track_eof() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"abc"));
+        let input = stream.as_input();
+
+        assert_eq!(input.position(), Some(0));
+        assert_eq!(input.remaining_len(), None);
+
+        let (matched, rest) = input.take_while(|_: char| true).unwrap();
+        assert_eq!(&matched, "abc");
+        assert_eq!(rest.position(), Some(3));
+        assert_eq!(rest.remaining_len(), Some(0));
     }
 
     #[test]

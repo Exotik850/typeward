@@ -138,6 +138,10 @@ impl<'a> Input<'a> for ReadInput<'a> {
         self.bytes.len()
     }
 
+    fn position(self) -> Option<usize> {
+        Some(self.bytes.as_ptr() as usize)
+    }
+
     fn trim_start(self) -> Self {
         let start = self
             .bytes

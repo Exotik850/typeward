@@ -30,6 +30,26 @@ pub trait Input<'a>: Copy + Sized {
     /// Returns the number of remaining units in the input.
     fn input_len(self) -> usize;
 
+    /// Returns a stable absolute position for this input when one is available.
+    ///
+    /// The value only needs to be comparable with positions returned by other
+    /// inputs from the same source. Built-in borrowed inputs use the address of
+    /// the underlying bytes; streaming inputs use their absolute offset.
+    /// Inputs that cannot expose a stable position may return `None`.
+    fn position(self) -> Option<usize> {
+        None
+    }
+
+    /// Returns the number of remaining bytes when it can be known without
+    /// buffering additional input.
+    ///
+    /// The default mirrors [`Self::input_len`]. Streaming inputs return `None`
+    /// until their end is known instead of exposing the sentinel length used by
+    /// `input_len`.
+    fn remaining_len(self) -> Option<usize> {
+        Some(self.input_len())
+    }
+
     /// Trims leading whitespace and returns the remaining input.
     #[must_use]
     fn trim_start(self) -> Self;

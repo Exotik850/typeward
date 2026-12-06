@@ -9,6 +9,10 @@ impl<'a> Input<'a> for &'a str {
         self.len()
     }
 
+    fn position(self) -> Option<usize> {
+        Some(self.as_ptr() as usize)
+    }
+
     fn trim_start(self) -> Self {
         self.trim_start()
     }
