@@ -3,7 +3,7 @@
 use typeward::prelude::*;
 
 typeward::define_tokens! {
-    pub macro SqlTokens in (crate);
+    pub macro sql in (crate);
     SELECT => SelectToken,
     FROM => FromToken,
     WHERE => WhereToken,
@@ -15,17 +15,17 @@ typeward::define_tokens! {
     '\'' => SingleQuote,
 }
 
-type SelectKeyword = Ws<Kw<SqlTokens![SELECT]>>;
-type FromKeyword = Ws<Kw<SqlTokens![FROM]>>;
-type WhereKeyword = Ws<Kw<SqlTokens![WHERE]>>;
-type OrderKeyword = Ws<Kw<SqlTokens![ORDER]>>;
-type ByKeyword = Ws<Kw<SqlTokens![BY]>>;
-type LimitKeyword = Ws<Kw<SqlTokens![LIMIT]>>;
-type AscKeyword = Ws<Kw<SqlTokens![ASC]>>;
-type DescKeyword = Ws<Kw<SqlTokens![DESC]>>;
+type SelectKeyword = Ws<Kw<sql![SELECT]>>;
+type FromKeyword = Ws<Kw<sql![FROM]>>;
+type WhereKeyword = Ws<Kw<sql![WHERE]>>;
+type OrderKeyword = Ws<Kw<sql![ORDER]>>;
+type ByKeyword = Ws<Kw<sql![BY]>>;
+type LimitKeyword = Ws<Kw<sql![LIMIT]>>;
+type AscKeyword = Ws<Kw<sql![ASC]>>;
+type DescKeyword = Ws<Kw<sql![DESC]>>;
 type SqlIdentifier = Ws<Identifier>;
 type SqlString =
-    DelimitedExact<Ws<SqlTokens!['\'']>, Ws<SqlTokens!['\'']>, TakeTillToken<SqlTokens!['\'']>>;
+    DelimitedExact<Ws<sql!['\'']>, Ws<sql!['\'']>, TakeTillToken<sql!['\'']>>;
 
 #[derive(Debug, Clone, PartialEq, Parse)]
 pub enum SqlValue {
