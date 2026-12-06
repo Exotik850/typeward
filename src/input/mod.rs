@@ -226,6 +226,9 @@ pub trait Input<'a>: Copy + Sized {
     ///
     /// The default implementation inspects the pattern one character at a time.
     /// Override it when you can support multi-character patterns directly.
+    ///
+    /// Streaming inputs also evaluate the pattern per character, so use a
+    /// `char`, character predicate, or single-character string there.
     fn take_while<P>(self, predicate: P) -> ParseResult<(Cow<'a, str>, Self)>
     where
         P: for<'b> Pattern<'b> + Copy,
