@@ -304,14 +304,7 @@ pub trait Input<'a>: Copy + Sized {
 
         match self.find(needle)? {
             Some(end) => {
-                let (text, _) = self.take_while(|_: char| true)?;
-                let index = text
-                    .find(needle)
-                    .ok_or_else(|| ParseError::fatal("input find and take_while disagree"))?;
-                let matched = match text {
-                    Cow::Borrowed(text) => Cow::Borrowed(&text[..index]),
-                    Cow::Owned(text) => Cow::Owned(text[..index].to_owned()),
-                };
+                let (matched, _) = self.slice_to(end)?.take_while(|_: char| true)?;
                 Ok((matched, end))
             }
             None => self.take_while(|_: char| true),

@@ -194,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn test_borrowed_str_parse_requires_borrow_input() {
+    fn test_owned_parser_supports_minimal_custom_input() {
         #[derive(Clone, Copy)]
         struct StreamingStub<'a>(&'a str);
 
