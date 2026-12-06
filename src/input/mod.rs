@@ -118,6 +118,15 @@ pub trait Input<'a>: Copy + Sized {
     where
         P: for<'b> Pattern<'b> + Copy;
 
+    /// Consumes a prefix until the literal `needle` matches.
+    ///
+    /// This is the literal-string counterpart to [`Self::take_till`]. Inputs
+    /// that can search incrementally should override it so they do not have to
+    /// buffer the entire remaining source.
+    fn take_till_str(self, needle: &str) -> ParseResult<(Cow<'a, str>, Self)> {
+        self.take_till(needle)
+    }
+
     /// Consumes a non-empty prefix until `predicate` matches.
     fn take_till1<P>(self, predicate: P) -> ParseResult<(Cow<'a, str>, Self)>
     where

@@ -326,6 +326,25 @@ where
             .expect("validated UTF-8 character should exist");
         Ok(Some((ch, width)))
     }
+
+    fn starts_with_at(self, position: usize, needle: &str) -> ParseResult<bool> {
+        let needle = needle.as_bytes();
+        if let Some(end) = self.end
+            && position.saturating_add(needle.len()) > end
+        {
+            return Ok(false);
+        }
+
+        for (index, expected) in needle.iter().copied().enumerate() {
+            let absolute = position.saturating_add(index);
+            match self.stream.byte_at(absolute)? {
+                Some(found) if found == expected => {}
+                Some(_) | None => return Ok(false),
+            }
+        }
+
+        Ok(true)
+    }
 }
 
 impl<'a, R, const N: usize> Input<'a> for ReadInputStreamInput<'a, R, N>
@@ -575,6 +594,34 @@ where
             self.with_start(self.start.saturating_add(split)),
         ))
     }
+
+    fn take_till_str(self, needle: &str) -> ParseResult<(Cow<'a, str>, Self)> {
+        if self.start < self.stream.window_start.get() {
+            return Err(ReadInputStream::<R, N>::replay_error());
+        }
+
+        if needle.is_empty() {
+            return Ok((Cow::Owned(String::new()), self));
+        }
+
+        let mut matched = String::new();
+        let mut cursor = self.start;
+
+        loop {
+            if self.starts_with_at(cursor, needle)? {
+                return Ok((Cow::Owned(matched), self.with_start(cursor)));
+            }
+
+            let Some((ch, width)) = self.next_char_at(cursor)? else {
+                break;
+            };
+
+            matched.push(ch);
+            cursor = cursor.saturating_add(width);
+        }
+
+        Ok((Cow::Owned(matched), self.with_start(cursor)))
+    }
 }
 
 #[cfg(test)]
@@ -588,13 +635,14 @@ mod tests {
     use crate::prelude::NullChar;
     use crate::{
         input::Input,
-        parse::{parse_complete_input, parse_complete_input_spanned},
+        parse::{Parse, parse_complete_input, parse_complete_input_spanned},
         primitives::prelude::AlphaString,
     };
 
     crate::define_tokens! {
         macro HelloTokens in (self);
         hello => HelloToken,
+        | => PipeToken,
     }
 
     #[test]
@@ -761,6 +809,26 @@ mod tests {
         .unwrap();
 
         assert_eq!(parsed.into_inner(), payload);
+    }
+
+    #[test]
+    fn stream_take_till_does_not_drain_past_the_delimiter() {
+        let payload = format!("abc|{}", "x".repeat(1024));
+        let calls = Rc::new(Cell::new(0));
+        let reader = CountingReader::new(payload.into_bytes(), Rc::clone(&calls));
+        let stream = ReadInputStream::<_, 8>::new(reader);
+
+        let (parsed, rest) =
+            crate::primitives::str::TakeTillToken::<PipeToken, String>::parse(stream.as_input())
+                .unwrap();
+
+        assert_eq!(parsed.into_inner(), "abc");
+        assert!(rest.display().into_owned().starts_with('|'));
+        assert!(
+            calls.get() <= 4,
+            "expected bounded stream reads, got {} read calls",
+            calls.get()
+        );
     }
 
     struct CountingReader {
