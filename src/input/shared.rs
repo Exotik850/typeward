@@ -26,7 +26,11 @@ where
 {
     let mut idx = 0;
     while let Some(rest) = predicate.strip_prefix_of(&input[idx..]) {
-        idx += input[idx..].len() - rest.len();
+        let matched = input[idx..].len() - rest.len();
+        if matched == 0 {
+            break;
+        }
+        idx += matched;
     }
     idx
 }

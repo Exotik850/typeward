@@ -37,6 +37,14 @@ fn string_deref_supports_borrowed_take_while() {
 }
 
 #[test]
+fn take_while_stops_at_zero_width_pattern_matches() {
+    let input = "abc123";
+    let (matched, rest) = input.take_while("").unwrap();
+    assert!(matched.is_empty());
+    assert_eq!(rest, input);
+}
+
+#[test]
 fn take_while1_requires_a_non_empty_match() {
     let input = "abc123";
     let (alpha, rest) = input.take_while1(char::is_alphabetic).unwrap();
