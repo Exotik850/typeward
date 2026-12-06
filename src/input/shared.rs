@@ -15,17 +15,20 @@ pub(super) fn checked_consumed_len(
     Ok(input_len - end_len)
 }
 
+#[inline]
 pub(super) fn take_while_prefix_len<P>(input: &str, predicate: P) -> usize
 where
     P: for<'a> Pattern<'a> + Copy,
 {
+    // A pattern that matches the empty string must not consume input. Check it
+    // once here so the hot loop does not need to re-check the match length.
+    if predicate.strip_prefix_of("").is_some() {
+        return 0;
+    }
+
     let mut idx = 0;
     while let Some(rest) = predicate.strip_prefix_of(&input[idx..]) {
-        let matched = input[idx..].len() - rest.len();
-        if matched == 0 {
-            break;
-        }
-        idx += matched;
+        idx += input[idx..].len() - rest.len();
     }
     idx
 }
@@ -55,10 +58,15 @@ pub(super) fn valid_utf8_prefix(bytes: &[u8]) -> &str {
     std::str::from_utf8(&bytes[..valid_len]).expect("the valid_up_to prefix should be valid UTF-8")
 }
 
+#[inline]
 pub(super) fn take_char_prefix(bytes: &[u8]) -> ParseResult<Option<(char, usize)>> {
     let Some(&first) = bytes.first() else {
         return Ok(None);
     };
+
+    if first < 0x80 {
+        return Ok(Some((first as char, 1)));
+    }
 
     let width = utf8_char_width(first);
     if width == 0 {
@@ -82,11 +90,46 @@ pub(super) fn take_char_prefix(bytes: &[u8]) -> ParseResult<Option<(char, usize)
     Ok(Some((ch, width)))
 }
 
+/// Returns the byte length of the leading Unicode whitespace prefix.
+///
+/// This deliberately decodes only the leading characters. Validating the whole
+/// remaining input here would make trimming O(remaining input) instead of
+/// O(trimmed prefix), which is pathological for repeatedly trimmed parsers.
+#[inline]
 pub(super) fn trim_start_utf8_len(bytes: &[u8]) -> usize {
-    let valid = valid_utf8_prefix(bytes);
-    valid.len() - valid.trim_start().len()
+    let mut idx = 0;
+
+    while idx < bytes.len() {
+        let first = bytes[idx];
+        if first.is_ascii_whitespace() {
+            idx += 1;
+            continue;
+        }
+        if first < 0x80 {
+            break;
+        }
+
+        let width = utf8_char_width(first);
+        if width == 0 || idx.saturating_add(width) > bytes.len() {
+            break;
+        }
+
+        let Ok(s) = std::str::from_utf8(&bytes[idx..idx + width]) else {
+            break;
+        };
+        let Some(ch) = s.chars().next() else {
+            break;
+        };
+        if !ch.is_whitespace() {
+            break;
+        }
+        idx += width;
+    }
+
+    idx
 }
 
+#[inline]
 pub(super) fn split_take_till<'a, P>(input: &'a str, predicate: P) -> (&'a str, &'a str)
 where
     P: for<'b> Pattern<'b> + Copy,

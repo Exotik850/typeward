@@ -18,8 +18,16 @@ impl<'a> Input<'a> for &'a [u8] {
         &self[start..]
     }
 
+    fn try_trim_start(self) -> ParseResult<Self> {
+        Ok(Input::trim_start(self))
+    }
+
     fn is_empty(self) -> bool {
         self.is_empty()
+    }
+
+    fn try_is_empty(self) -> ParseResult<bool> {
+        Ok(<[u8]>::is_empty(self))
     }
 
     fn display(self) -> Cow<'a, str> {
