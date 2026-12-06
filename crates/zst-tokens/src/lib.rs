@@ -32,11 +32,26 @@ pub trait Token: Copy + Default + 'static {
     }
 }
 
+/// Marker used to report duplicate token texts.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "duplicate token definition",
+    label = "this token text is already mapped to `{T}`",
+    note = "each token text can only be defined once"
+)]
+pub trait UniqueToken<T> {}
+
+impl<T> UniqueToken<T> for T {}
+
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __no_such_token {
     ($($t:tt)*) => {
-        compile_error!(concat!("no token type registered for `", stringify!($($t)*), "`"))
+        compile_error!(concat!(
+            "no token type registered for `", stringify!($($t)*), "`; ",
+            "write keys without quotes (e.g. `fn` instead of `\"fn\"`) ",
+            "and define the token in `define_tokens!`"
+        ))
     };
 }
 
@@ -144,7 +159,14 @@ macro_rules! define_tokens {
               }
 
               const _: () = {
-                let _: $name = $mac![$text]; // Ensures the macro compiles, also disallows duplicate tokens.
+                // Ensures the lookup maps this text back to `$name` and gives
+                // duplicate token texts their own diagnostic.
+                const fn assert_unique<A, B>()
+                where
+                    A: $crate::UniqueToken<B>,
+                {
+                }
+                assert_unique::<$name, $mac![$text]>();
               };
           )*
         }
@@ -163,6 +185,14 @@ macro_rules! define_tokens {
      $($text:tt => $name:ident $(#[$tattr:meta])*),* $(,)?} => {
         $crate::define_tokens!(@emit ($) [$(#[$attr])*] $mac, $crate::__no_such_token, $vis, $root,
                                [$($text => $name $(#[$tattr])*),*]);
+    };
+
+    // Any other input is a syntax error.
+    ($($rest:tt)*) => {
+        compile_error!(
+            "`define_tokens!` expects `macro Name in (path); text => Type, ...` \
+             with an optional `, fallback = other_lookup;`"
+        );
     };
 }
 
