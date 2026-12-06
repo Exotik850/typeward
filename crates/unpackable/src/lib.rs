@@ -95,6 +95,22 @@ impl_unpack_identity!(
     (),
     char,
     &str,
+    core::cmp::Ordering,
+    core::convert::Infallible,
+    core::marker::PhantomPinned,
+    core::num::NonZeroU8,
+    core::num::NonZeroU16,
+    core::num::NonZeroU32,
+    core::num::NonZeroU64,
+    core::num::NonZeroU128,
+    core::num::NonZeroUsize,
+    core::num::NonZeroI8,
+    core::num::NonZeroI16,
+    core::num::NonZeroI32,
+    core::num::NonZeroI64,
+    core::num::NonZeroI128,
+    core::num::NonZeroIsize,
+    core::time::Duration,
     #[cfg(feature = "alloc")]
     String,
     #[cfg(feature = "alloc")]
@@ -133,6 +149,30 @@ where
 {
     #[inline]
     fn unpack(self) -> Option<U> {
+        self.map(Unpack::unpack)
+    }
+}
+
+impl<T, E, U, F> Unpack<Result<U, F>> for Result<T, E>
+where
+    T: Unpack<U>,
+    E: Unpack<F>,
+{
+    #[inline]
+    fn unpack(self) -> Result<U, F> {
+        match self {
+            Ok(value) => Ok(value.unpack()),
+            Err(error) => Err(error.unpack()),
+        }
+    }
+}
+
+impl<T, U, const N: usize> Unpack<[U; N]> for [T; N]
+where
+    T: Unpack<U>,
+{
+    #[inline]
+    fn unpack(self) -> [U; N] {
         self.map(Unpack::unpack)
     }
 }
@@ -250,6 +290,24 @@ mod tests {
         let value: Option<Wrapper<i64>> = Some(Wrapper(7));
         let value: Option<i64> = value.unpack();
         assert_eq!(value, Some(7));
+    }
+
+    #[test]
+    fn result_unpacks_wrapped_values() {
+        let value: Result<Wrapper<i64>, Wrapper<i64>> = Ok(Wrapper(7));
+        let value: Result<i64, i64> = value.unpack();
+        assert_eq!(value, Ok(7));
+
+        let value: Result<Wrapper<i64>, Wrapper<i64>> = Err(Wrapper(8));
+        let value: Result<i64, i64> = value.unpack();
+        assert_eq!(value, Err(8));
+    }
+
+    #[test]
+    fn array_unpacks_wrapped_values() {
+        let value = [Wrapper(1), Wrapper(2), Wrapper(3)];
+        let value: [i64; 3] = value.unpack();
+        assert_eq!(value, [1, 2, 3]);
     }
 
     #[test]
