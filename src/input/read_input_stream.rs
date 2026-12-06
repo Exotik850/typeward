@@ -407,6 +407,13 @@ where
             ));
         }
 
+        // Advancing must not silently move past the end of the stream.
+        if bytes > 0 && !self.stream.ensure_loaded(next - 1)? {
+            return Err(ParseError::fatal(
+                "invalid stream bounds while advancing input",
+            ));
+        }
+
         Ok(self.with_start(next))
     }
 
@@ -627,6 +634,18 @@ mod tests {
         let (matched, rest) = input.take_while("").unwrap();
         assert!(matched.is_empty());
         assert_eq!(rest.position(), Some(0));
+    }
+
+    #[test]
+    fn stream_advance_rejects_positions_past_eof() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"abc"));
+        let input = stream.as_input();
+
+        let rest = input.advance(3).unwrap();
+        assert_eq!(rest.position(), Some(3));
+        assert!(rest.is_empty());
+
+        assert!(input.advance(4).is_err());
     }
 
     #[test]
