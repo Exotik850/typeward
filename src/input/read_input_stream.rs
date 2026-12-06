@@ -4,7 +4,7 @@ use std::io::{IoSliceMut, Read};
 
 use stable_pattern::Pattern;
 
-use super::{Input, shared};
+use super::Input;
 use crate::error::{ParseError, ParseResult};
 
 /// A buffered streaming source that can produce copyable parse cursors.
@@ -144,47 +144,6 @@ where
 
         Ok(Some(self.buf.borrow()[absolute % N]))
     }
-
-    fn drain_to_end(&self, from: usize) -> ParseResult<Vec<u8>> {
-        if from < self.window_start.get() {
-            return Err(Self::replay_error());
-        }
-
-        let mut out = Vec::new();
-        let mut pos = from;
-        while let Some(byte) = self.byte_at(pos)? {
-            out.push(byte);
-            pos = pos.saturating_add(1);
-        }
-
-        Ok(out)
-    }
-
-    fn collect_bounded(&self, start: usize, end: usize) -> ParseResult<Vec<u8>> {
-        if start > end {
-            return Err(ParseError::fatal(
-                "invalid stream bounds while resolving input segment",
-            ));
-        }
-
-        if start < self.window_start.get() {
-            return Err(Self::replay_error());
-        }
-
-        let mut out = Vec::with_capacity(end - start);
-        for pos in start..end {
-            match self.byte_at(pos)? {
-                Some(byte) => out.push(byte),
-                None => {
-                    return Err(ParseError::fatal(
-                        "invalid stream bounds while resolving input segment",
-                    ));
-                }
-            }
-        }
-
-        Ok(out)
-    }
 }
 
 /// Copyable parse cursor over a [`ReadInputStream`].
@@ -243,20 +202,6 @@ where
         } else {
             0
         }
-    }
-
-    fn collect_segment_bytes(self) -> ParseResult<Vec<u8>> {
-        match self.end {
-            Some(end) => self.stream.collect_bounded(self.start, end),
-            None => self.stream.drain_to_end(self.start),
-        }
-    }
-
-    fn collect_segment_text(self) -> ParseResult<String> {
-        let bytes = self.collect_segment_bytes()?;
-        std::str::from_utf8(&bytes)
-            .map(str::to_owned)
-            .map_err(|err| ParseError::fatal(format!("invalid UTF-8 input: {err}")))
     }
 
     fn collect_loaded_segment_preview(self) -> ParseResult<(Vec<u8>, bool)> {
@@ -557,6 +502,12 @@ where
             return Err(ReadInputStream::<R, N>::replay_error());
         }
 
+        // A pattern that matches the empty string must not consume input one
+        // character at a time.
+        if predicate.strip_prefix_of("").is_some() {
+            return Ok((Cow::Owned(String::new()), self));
+        }
+
         let mut matched = String::new();
         let mut cursor = self.start;
 
@@ -582,13 +533,27 @@ where
             return Err(ReadInputStream::<R, N>::replay_error());
         }
 
-        let text = self.collect_segment_text()?;
-        let (matched, rest) = shared::split_take_till(&text, predicate);
-        let split = text.len() - rest.len();
-        Ok((
-            Cow::Owned(matched.to_owned()),
-            self.with_start(self.start.saturating_add(split)),
-        ))
+        // A pattern that matches the empty string stops before any input is
+        // consumed.
+        if predicate.strip_prefix_of("").is_some() {
+            return Ok((Cow::Owned(String::new()), self));
+        }
+
+        let mut matched = String::new();
+        let mut cursor = self.start;
+
+        while let Some((ch, width)) = self.next_char_at(cursor)? {
+            let mut encoded = [0_u8; 4];
+            let ch_str = ch.encode_utf8(&mut encoded);
+            if predicate.strip_prefix_of(ch_str).is_some() {
+                break;
+            }
+
+            matched.push(ch);
+            cursor = cursor.saturating_add(width);
+        }
+
+        Ok((Cow::Owned(matched), self.with_start(cursor)))
     }
 
     fn take_till_str(self, needle: &str) -> ParseResult<(Cow<'a, str>, Self)> {
@@ -652,6 +617,16 @@ mod tests {
         let preview = rest.display().into_owned();
         assert!(preview.starts_with('1'));
         assert!(preview.ends_with("..."));
+    }
+
+    #[test]
+    fn stream_take_while_stops_at_zero_width_pattern_matches() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"abc"));
+        let input = stream.as_input();
+
+        let (matched, rest) = input.take_while("").unwrap();
+        assert!(matched.is_empty());
+        assert_eq!(rest.position(), Some(0));
     }
 
     #[test]
@@ -816,6 +791,34 @@ mod tests {
         .unwrap();
 
         assert_eq!(parsed.into_inner(), payload);
+    }
+
+    #[test]
+    fn stream_take_till_is_incremental_for_char_predicates() {
+        let payload = format!("abc1{}", "x".repeat(1024));
+        let calls = Rc::new(Cell::new(0));
+        let reader = CountingReader::new(payload.into_bytes(), Rc::clone(&calls));
+        let stream = ReadInputStream::<_, 8>::new(reader);
+
+        let (matched, rest) = stream.as_input().take_till(char::is_numeric).unwrap();
+
+        assert_eq!(&matched, "abc");
+        assert_eq!(rest.position(), Some(3));
+        assert!(
+            calls.get() <= 4,
+            "expected bounded stream reads, got {} read calls",
+            calls.get()
+        );
+    }
+
+    #[test]
+    fn stream_take_till_stops_at_zero_width_pattern_matches() {
+        let stream = ReadInputStream::<_, 2>::new(Cursor::new(b"abc"));
+        let input = stream.as_input();
+
+        let (matched, rest) = input.take_till("").unwrap();
+        assert!(matched.is_empty());
+        assert_eq!(rest.position(), Some(0));
     }
 
     #[test]
